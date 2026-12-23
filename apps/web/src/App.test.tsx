@@ -15,7 +15,7 @@ import { I18nProvider } from './i18n/I18nProvider'
  * The chosen locale is persisted, so a test that switches language leaves every
  * test declared after it running in that language, and one of them does.
  *
- * Load-bearing, not hygiene: delete this line and 26 of the 36 tests in this
+ * Load-bearing, not hygiene: delete this line and 26 of the 37 tests in this
  * file fail. The number is written down because one line guarding most of a
  * file is exactly the shape somebody tidies away.
  */
@@ -55,6 +55,19 @@ describe('OpenKartLine application', () => {
     await user.type(power, '20')
     await user.click(screen.getByRole('button', { name: /recalculate lap/i }))
     expect(await screen.findByText(/computed locally in the browser/i)).toBeInTheDocument()
+  })
+
+  it('names the brand link after the text it shows, in both languages', async () => {
+    // It carried an aria-label, which replaces a link's text instead of adding
+    // to it, and the label left the tagline out: words on screen that somebody
+    // steering by voice could not use to pick the link.
+    const user = userEvent.setup()
+    renderApp()
+    const brand = screen.getByRole('link', { name: /^OpenKartLine/ })
+    await user.click(screen.getByRole('button', { name: 'PT' }))
+    expect(brand).toHaveAccessibleName(expect.stringMatching(/^OpenKartLine.*RACING LINE LAB.*início$/))
+    await user.click(screen.getByRole('button', { name: 'EN' }))
+    expect(brand).toHaveAccessibleName(expect.stringMatching(/^OpenKartLine.*RACING LINE LAB.*home$/))
   })
 
   it('leaves the canvas tool alone for a modifier chord', async () => {

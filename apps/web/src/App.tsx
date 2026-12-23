@@ -477,13 +477,16 @@ export default function App() {
         {t('app.skipToTrack')}
       </a>
       <header className="app-header">
-        <a className="brand" href="./" aria-label={t('app.brandHome')}>
+        <a className="brand" href="./">
           <span className="brand-mark">
             <BrandMark size={34} />
           </span>
           <span>
             <strong>{t('app.brandName')}</strong>
             <small>{t('app.brandTagline')}</small>
+            {/* Text, not an aria-label: a label replaces what the link shows,
+                so it has to repeat all of it and falls behind when it changes. */}
+            <span className="visually-hidden">{t('app.brandHome')}</span>
           </span>
         </a>
         <div

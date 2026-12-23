@@ -8,7 +8,8 @@ export const app = defineMessages({
   'app.language': { en: 'Language', 'pt-BR': 'Idioma' },
   'app.skipToTrack': { en: 'Skip to the track', 'pt-BR': 'Pular para a pista' },
 
-  'app.brandHome': { en: 'OpenKartLine — home', 'pt-BR': 'OpenKartLine — início' },
+  // Read after the two lines below, never shown: it says where the link goes.
+  'app.brandHome': { en: '— home', 'pt-BR': '— início' },
   // Same in every locale, keyed like `app.github` so the no-literals rule has
   // no exceptions to carve out.
   'app.brandName': { en: 'OpenKartLine', 'pt-BR': 'OpenKartLine' },
