@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import { lapCorners } from '../domain/corners'
 import { DEFAULT_KART, PRESETS } from '../domain/presets'
@@ -8,6 +8,7 @@ import type { Point } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useI18n } from '../i18n/context'
+import { stubPhone } from '../test/phone'
 import { TrackCanvas, type EditorTool } from './TrackCanvas'
 
 /*
@@ -1001,5 +1002,111 @@ describe('TrackCanvas racing line', () => {
     expect(brake).not.toBeNull()
     expect(coast).not.toBeNull()
     expect(brake).not.toBe(coast)
+  })
+})
+
+describe('TrackCanvas taps and clicks', () => {
+  beforeEach(() => {
+    Element.prototype.setPointerCapture = vi.fn()
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const result = simulateInBrowser({
+    track: PRESETS.oval,
+    kart: DEFAULT_KART,
+    settings: { safetyMarginM: 0.15, sampleCount: 160 },
+  })
+  const corners = lapCorners(result.samples)
+  /** Where a place in the world is on the 800x500 surface, over the fitted oval. */
+  const onSurface = ({ x, y }: Point) => ({
+    clientX: 123.3 + ((x - OVAL_VIEW.x) * 500) / 103,
+    clientY: 500 - ((y - OVAL_VIEW.y) * 500) / 103,
+  })
+  const click = (svg: Element, at: { clientX: number; clientY: number }, pointerType = 'mouse') => {
+    fireEvent.pointerDown(svg, { pointerId: 1, isPrimary: true, pointerType, button: 0, ...at })
+    fireEvent.pointerUp(svg, { pointerId: 1, isPrimary: true, pointerType, button: 0, ...at })
+  }
+
+  it('picks the place on the line, the corner by its number, or nothing', () => {
+    const onSelectedSample = vi.fn<(index: number | null) => void>()
+    const { svg, container } = mountCanvas(canvasProps({ tool: 'view', result, corners, onSelectedSample }))
+    const place = result.samples[70]
+    const at = onSurface(place.position)
+    click(svg, { clientX: at.clientX + 3, clientY: at.clientY - 4 })
+    const picked = result.samples[onSelectedSample.mock.lastCall![0]!]
+    expect(Math.abs(picked.distanceM - place.distanceM)).toBeLessThan(3)
+
+    // Fifteen pixels off the second number, which is outside its disc.
+    const disc = container.querySelectorAll('.corner-marker circle')[1]
+    const number = onSurface({ x: Number(disc.getAttribute('cx')), y: Number(disc.getAttribute('cy')) })
+    click(svg, { clientX: number.clientX + 12, clientY: number.clientY + 9 }, 'touch')
+    expect(onSelectedSample).toHaveBeenLastCalledWith(corners[1].startIndex)
+
+    click(svg, onSurface({ x: 52, y: 50 }))
+    expect(onSelectedSample).toHaveBeenLastCalledWith(null)
+  })
+
+  it('picks nothing off a line that belongs to another shape, or while editing', () => {
+    const onSelectedSample = vi.fn<(index: number | null) => void>()
+    const at = onSurface(result.samples[70].position)
+    const { svg, update } = mountCanvas(
+      canvasProps({ tool: 'view', result, corners, onSelectedSample, lineFits: false }),
+    )
+    click(svg, at)
+    expect(onSelectedSample.mock.calls).toEqual([[null]])
+    update({ tool: 'edit', lineFits: true })
+    click(svg, at)
+    expect(onSelectedSample).toHaveBeenCalledOnce()
+  })
+
+  it('adds one point for a tap under the add tool, where the tap was', () => {
+    const onPointsChange: Mock<(points: Point[], checkpoint?: boolean) => void> = vi.fn()
+    const { svg } = mountCanvas(canvasProps({ tool: 'add', onPointsChange }))
+    click(svg, { clientX: 400, clientY: 400 }, 'touch')
+    expect(onPointsChange).toHaveBeenCalledOnce()
+    expect(onPointsChange.mock.calls[0][0][3]).toEqual({ x: 53, y: 18.6 })
+  })
+
+  it('leaves the page to a finger until there is somewhere else to move the map to', () => {
+    // jsdom drops `touch-action`, which it has never heard of, so this reads
+    // what React was given; phone.spec.ts sees what a browser makes of it.
+    const { svg, update } = mountCanvas(canvasProps({ tool: 'view', result, corners }))
+    const touchAction = () => {
+      const key = Object.keys(svg).find((name) => name.startsWith('__reactProps$'))!
+      return (svg as unknown as Record<string, { style: { touchAction: string } }>)[key].style.touchAction
+    }
+    expect(touchAction()).toBe('pan-y')
+    fireEvent.wheel(svg, { deltaY: -100, clientX: 400, clientY: 250 })
+    expect(touchAction()).toBe('none')
+    fireEvent.click(screen.getByRole('button', { name: /fit/i }))
+    expect(touchAction()).toBe('pan-y')
+    update({ tool: 'edit' })
+    expect(touchAction()).toBe('none')
+  })
+
+  it('reads out on a phone what was picked, in place of the legend', () => {
+    stubPhone()
+    const { container, update } = mountCanvas(
+      canvasProps({ tool: 'view', result, corners, selectedSample: corners[0].startIndex }),
+    )
+    const readout = () => container.querySelector('.map-readout')?.textContent
+    expect(readout()).toMatch(/^1Brake at \d+ mslowest \d+ km\/h, throttle at \d+ m$/)
+    const straight = result.samples.findIndex(
+      (_, index) =>
+        !corners.some(
+          ({ startIndex, sampleSpan }) =>
+            (index - startIndex + result.samples.length) % result.samples.length <= sampleSpan,
+        ),
+    )
+    update({ selectedSample: straight })
+    expect(readout()).toMatch(/^\d+ km\/h\d+ m after the start$/)
+    update({
+      corners: [{ ...corners[0], brake: null, throttle: null }],
+      selectedSample: corners[0].startIndex,
+    })
+    expect(readout()).toMatch(/^1Lift off, no brakesslowest \d+ km\/h$/)
+    update({ selectedSample: null })
+    expect(readout()).toBeUndefined()
+    expect(container.querySelector('.canvas-legend')).not.toBeNull()
   })
 })

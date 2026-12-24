@@ -91,7 +91,7 @@ export function ResultsPanel({
         )}
         <p className="kart-line">{kartLine(kart, t, n)}</p>
         {driven && <DrivenNote driven={driven} estimatedS={result.lapTimeS} />}
-        <ShareLink link={link} name={track.name} />
+        <ShareLink link={link} track={track} />
         <dl className="lap-stats">
           <div>
             <dt>{t('results.trackLength')}</dt>
@@ -227,7 +227,7 @@ function DrivenNote({ driven, estimatedS }: { driven: DrivenLap; estimatedS: num
  * The lap as an address. A phone has a sheet of its own to send it from, and
  * copying is one of the things on that sheet.
  */
-function ShareLink({ link, name }: { link: string | null; name: string }) {
+function ShareLink({ link, track }: { link: string | null; track: TrackInput }) {
   const { t } = useI18n()
   const phone = usePhone()
   const { state, copy, fallback } = useCopy(link ?? '')
@@ -235,7 +235,7 @@ function ShareLink({ link, name }: { link: string | null; name: string }) {
 
   const send = async () => {
     try {
-      await navigator.share({ title: name, url: link! })
+      await navigator.share({ title: track.name, url: link! })
     } catch (error) {
       // Closing the sheet is an answer. Anything else leaves the link unsent.
       if (!(error instanceof DOMException && error.name === 'AbortError')) await copy()
@@ -249,8 +249,14 @@ function ShareLink({ link, name }: { link: string | null; name: string }) {
         {state === 'copied' ? t('share.copied') : t(sends ? 'share.send' : 'share.copyLink')}
       </button>
       {/* Mounted before it has anything to say, or nothing is announced. */}
-      <p role="status" className={state === 'refused' ? 'copy-failed' : 'visually-hidden'}>
-        {state === 'copied' ? t('share.copyDone') : state === 'refused' ? t('share.copyFailed') : ''}
+      <p
+        role="status"
+        className={
+          state === 'refused' ? 'copy-failed' : state && track.background ? 'line-note' : 'visually-hidden'
+        }
+      >
+        {state === 'copied' && t(track.background ? 'share.copyDoneNoPhoto' : 'share.copyDone')}
+        {state === 'refused' && t('share.copyFailed')}
       </p>
       {state === 'refused' && (
         <textarea ref={fallback} readOnly rows={3} value={link ?? ''} aria-label={t('share.linkAria')} />

@@ -1439,6 +1439,21 @@ footer a {
   .run-bar.error {
     background: #33201d;
   }
+  .run-message {
+    flex: 1;
+    max-width: none;
+  }
+  .dismiss {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    margin: -0.5rem -0.6rem -0.5rem 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
   /*
    * The lap time is off the screen while a form is filled in, so it is said
    * here. Over the page and not in it: coming and going with the focus, it
@@ -1633,6 +1648,7 @@ footer a {
   .map-readout small {
     color: var(--ink-2);
     font-size: 0.75rem;
+    text-wrap: balance;
   }
 
   .results-panel {
@@ -1767,6 +1783,10 @@ footer a {
   }
   .playback-bar button {
     min-width: 44px;
+  }
+  .playback-clock small {
+    display: block;
+    text-wrap: balance;
   }
   .playback-clock {
     grid-row: 1;

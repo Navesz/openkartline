@@ -10,6 +10,7 @@ import {
   Save,
   Undo2,
   Upload,
+  X,
 } from 'lucide-react'
 import { BrandMark } from './components/BrandMark'
 import { CircuitPicker } from './components/CircuitPicker'
@@ -464,6 +465,7 @@ export default function App() {
       replaced()
       succeed({ key: 'app.statusImageAdded' })
       setTool('calibrate')
+      showMap()
     } catch (error) {
       fail(noteForError(error, { key: 'app.statusImageFailed' }))
     }
@@ -791,6 +793,12 @@ export default function App() {
                 {message.map((part) => ('key' in part ? t(part.key, part.params) : part.text)).join(' ')}
               </span>
             </span>
+            {/* It sticks to the top of a phone, over the page, until it is put away. */}
+            {phone && notice && !quiet && (
+              <button className="dismiss" onClick={() => setNotice(null)} aria-label={t('app.dismiss')}>
+                <X size={18} />
+              </button>
+            )}
             {/* Only with the engine: the browser solver is deterministic, so
                 asking it again could not change anything. */}
             {apiAvailable && (

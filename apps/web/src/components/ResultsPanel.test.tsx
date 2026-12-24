@@ -270,6 +270,19 @@ describe('sending the lap to somebody', () => {
     )
   })
 
+  it('says that the photo stayed behind, where there is one', async () => {
+    stubClipboard(() => Promise.resolve())
+    const background = {
+      imageDataUrl: 'data:image/png;base64,',
+      imageWidthPx: 10,
+      imageHeightPx: 10,
+      scaleMPerPx: 1,
+    }
+    renderPanel({ link, track: { ...track, background } })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(await screen.findByText(/The photo stays here/)).not.toHaveClass('visually-hidden')
+  })
+
   it('says when nothing was copied, and leaves the link selected', async () => {
     stubClipboard(() => Promise.reject(new Error('denied')))
     renderPanel({ link })

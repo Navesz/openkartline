@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lapCorners } from '../domain/corners'
 import { KART_PRESETS, PRESETS, toKartInput } from '../domain/presets'
@@ -94,5 +94,55 @@ describe('the corner numbers above the chart', () => {
       // 13 px figures are about 7 px wide each.
       expect(x - before.x).toBeGreaterThan((digits * 7) / 2)
     })
+  })
+})
+
+describe('a pointer on the chart', () => {
+  function chart() {
+    const onSelectedSample = vi.fn<(index: number | null) => void>()
+    vi.stubGlobal('ResizeObserver', undefined)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 180))
+    const { container } = render(
+      <I18nProvider>
+        <LapCharts
+          result={result}
+          corners={corners}
+          selectedSample={null}
+          cursor={null}
+          onSelectedSample={onSelectedSample}
+        />
+      </I18nProvider>,
+    )
+    const svg = container.querySelector('svg')!
+    // The plot runs from 66 to 386 px, so its middle is half way round the lap.
+    const halfWay = () => result.samples[onSelectedSample.mock.lastCall![0]!].distanceM / result.trackLengthM
+    return { svg, onSelectedSample, halfWay }
+  }
+
+  it('picks the place under a mouse, and lets go when the mouse leaves', () => {
+    const { svg, onSelectedSample, halfWay } = chart()
+    fireEvent.pointerMove(svg, { pointerType: 'mouse', clientX: 226, clientY: 60 })
+    expect(halfWay()).toBeCloseTo(0.5, 2)
+    fireEvent.pointerLeave(svg, { pointerType: 'mouse' })
+    expect(onSelectedSample).toHaveBeenLastCalledWith(null)
+  })
+
+  it('leaves a finger that scrolls past it alone, and follows one that moves along it', () => {
+    const { svg, onSelectedSample, halfWay } = chart()
+    const finger = { pointerType: 'touch', pointerId: 1 }
+    fireEvent.pointerDown(svg, { ...finger, clientX: 200, clientY: 60 })
+    fireEvent.pointerMove(svg, { ...finger, clientX: 207, clientY: 90 })
+    fireEvent.pointerCancel(svg, finger)
+    fireEvent.pointerLeave(svg, finger)
+    expect(onSelectedSample).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(svg, { ...finger, clientX: 200, clientY: 60 })
+    fireEvent.pointerMove(svg, { ...finger, clientX: 226, clientY: 64 })
+    expect(halfWay()).toBeCloseTo(0.5, 2)
+    // The hand was over the figure it asked for, so the figure stays when it goes.
+    fireEvent.pointerUp(svg, { ...finger, clientX: 226, clientY: 64 })
+    fireEvent.pointerLeave(svg, finger)
+    expect(onSelectedSample).not.toHaveBeenCalledWith(null)
+    expect(halfWay()).toBeCloseTo(0.5, 2)
   })
 })

@@ -1557,6 +1557,22 @@ describe('on a phone', () => {
     expect(container.querySelector('.issue-list')).toHaveTextContent('Power must be between 1 and 100 hp.')
   })
 
+  it('keeps a message until it is closed, and none for what the page shows anyway', async () => {
+    stubPhone()
+    window.history.replaceState(null, '', '/#track=nowhere')
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const bar = () => container.querySelector('.run-bar')!
+    expect(bar()).not.toHaveClass('quiet')
+    await user.click(screen.getByRole('button', { name: 'Close this message' }))
+    expect(bar()).toHaveClass('quiet')
+    // Announced all the same, for whoever cannot see that the map changed.
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
+    expect(bar()).toHaveClass('quiet')
+    expect(container.querySelector('.run-message')).toHaveTextContent('Validation Oval loaded.')
+    expect(screen.queryByRole('button', { name: 'Close this message' })).toBeNull()
+  })
+
   it('keeps saving, opening and starting over, and puts undo beside the points', async () => {
     stubPhone()
     const user = userEvent.setup()

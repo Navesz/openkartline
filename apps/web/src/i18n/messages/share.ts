@@ -9,6 +9,11 @@ export const share = defineMessages({
     en: 'Link copied. It opens this track with this kart.',
     'pt-BR': 'Link copiado. Ele abre esta pista com este kart.',
   },
+  'share.copyDoneNoPhoto': {
+    en: 'Link copied. It opens this track with this kart. The photo stays here: to send that too, save the project file.',
+    'pt-BR':
+      'Link copiado. Ele abre esta pista com este kart. A foto fica aqui: para enviá-la também, salve o arquivo do projeto.',
+  },
   'share.copyFailed': {
     en: 'Your browser did not allow the copy. Nothing was copied: select the link below and copy it yourself.',
     'pt-BR':

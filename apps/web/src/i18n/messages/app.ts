@@ -53,6 +53,8 @@ export const app = defineMessages({
 
   'app.runAgain': { en: 'Simulate again', 'pt-BR': 'Simular novamente' },
 
+  'app.dismiss': { en: 'Close this message', 'pt-BR': 'Fechar esta mensagem' },
+
   'app.footerDisclaimer': {
     en: 'The simulation is an estimate. Drive within your limits and the rules of the circuit.',
     'pt-BR': 'A simulação é uma estimativa. Pilote dentro dos seus limites e das regras da pista.',
