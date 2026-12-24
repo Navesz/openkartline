@@ -81,6 +81,8 @@ Dependencies point inward as described in [ARCHITECTURE.md](ARCHITECTURE.md). Do
 - **Visual/browser tests** are reserved for interactions whose correctness is not captured by component tests.
 - **Telemetry validation** uses held-out laps and never treats training fit as independent evidence.
 
+The browser tests run on Chromium, Firefox and WebKit, because the map leans on exactly where they diverge: pointer capture during a control-point drag, `getBoundingClientRect` read under an SVG user-space transform, and a non-passive wheel listener for zoom. `canvas-gestures.spec.ts` drives each of those on all three engines with real pointer and wheel input. The other end-to-end specs run on all three as well, except the axe accessibility scan, which runs on Chromium only: its rules describe the page, not the engine.
+
 Tests should be deterministic, state numerical tolerances and units, and assert failure states as carefully as success. See [VALIDATION.md](VALIDATION.md).
 
 ## Debugging numerical behavior

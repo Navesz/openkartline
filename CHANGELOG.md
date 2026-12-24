@@ -4,12 +4,22 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+What is here is meant for 0.2.0.
+
+**In short.** The app opens on a real circuit, already solved. There are 27 of them to pick from, each with its own link. Every braking zone on the map has a row in a table that can be copied, sent as a link, or printed on one page. It works on a phone, and a GPS session goes in whole.
+
+**If you used 0.1.0.** Project files open as before. The lap time they show is new: the friction and kart models were corrected, stations are placed by distance, and the kart keeps its margin on the finished line. The "Samples" field and the "Recalculate lap" button are gone, because the app does both by itself.
+
+**What it still does not do.** The line is a smooth baseline and not the fastest one. No lap time has been checked against a real lap. Varying how finely the track is cut still moves a lap by up to 2.1%.
+
 ### Added
 
+- Twenty-three more real circuits, 27 in all: Genk, Le Mans, Lonato, Sarno, Wackersdorf, Campillos, Macau, Limeira and others, from closed OpenStreetMap ways. Each was held against a published length and a sourced racing direction, and `examples/tracks/README.md` says where both are from. The picker groups them by country in the reader's language, and each has a link of its own, such as `#track=genk`. Their shapes are fetched after the first lap is on screen, so the first download grows by 1 kB.
 - A layout for phones. The circuit, its map and the lap time are on the first screen, then the braking table, the chart, and the forms closed at the end, in that order for Tab and screen readers too. Two fingers zoom and move the map, one finger scrolls the page over it until it is zoomed, two quick taps come closer, and a tap on a corner reads out where to brake on the map itself. No text is under 12 px and nothing to press is under 44 px.
 - "Copy link", or "Share" on a phone with a share sheet. The link opens the same track, kart, margin and lap time in any browser. The lap is in the part of the address that browsers do not send, and the photo is left out. Listed circuits have short links such as `#track=adria&kart=senior`. A link that was cut short, changed, or made up is refused with a reason. Recorded in ADR 0006.
 - GPS import takes a whole session. It finds the laps, takes the one of middling length as the track, and shows the best lap driven, by the file's own clock, beside the estimate. The track gets the name of the file.
 - A preview card for shared links: title, description and a picture drawn out of the app by `apps/web/scripts/share-card.mjs`, which also redraws `docs/assets/social-preview.png` and replaces `scripts/build_social_preview.py`.
+- A new opening for the README, in both languages, with the app replaying laps at 12.5 frames a second. `apps/web/scripts/record-demo.mjs` steps the page's own clock, so the replay in the picture runs at the speed the app plays it.
 - A braking table. One row per corner: where to brake, the slowest speed, and where the throttle goes back on, in metres from the start line. A row lights its corner on the map and in the chart, and follows the kart during the replay. The table can be copied as plain text, with a visible failure and the text to copy by hand when the browser refuses, or printed with the map on one A4 page that has a column for your own notes.
 - The smallest distance between the kart and the edge, measured on the finished line, with a warning beside the lap time when it is less than the margin asked for.
 - The start line is named on the map, with the direction of travel and a scale bar.
@@ -28,9 +38,9 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 - A point dragged or added on the map lands on the nearest centimetre, which keeps links and project files short.
 - A track that is not from the list is called by its name in the circuit picker, not only "Custom track".
-- The app opens on a real circuit, Volta Redonda, already solved, with the map in a view that has nothing to grab. "Edit track" or V brings the control points out; Escape puts them away. Dragging the ground moves the map in either mode, so the separate Move tool is gone.
+- The app opens on a real circuit, Le Mans, already solved, with the map in a view that has nothing to grab. "Edit track" or V brings the control points out; Escape puts them away. Dragging the ground moves the map in either mode, so the separate Move tool is gone.
 - Laps solve themselves. A new circuit, a project, a GPS trace, or an undo back to another circuit is solved before the next paint, and an edit 150 ms after it stops. "Recalculate lap" is gone; "Simulate again" is shown only while the Python engine is connected.
-- The "Samples" field is gone. Across its range it moved the lap time by 6% to 37% on the shipped circuits, with nothing to say why. Stations are now 3 m apart, or closer on circuits under 480 m, up to the 500 the project format allows. A project's `sample_count` is still written and checked, and no longer changes the lap when the file is opened. Varying the spacing by 15% still moves a shipped circuit by up to 2.1%.
+- The "Samples" field is gone. Across its range it moved the lap time by 6% to 37% on the circuits of 0.1.0, with nothing to say why. Stations are now 3 m apart, or closer on circuits under 480 m, up to the 500 the project format allows. A project's `sample_count` is still written and checked, and no longer changes the lap when the file is opened. Varying the spacing by 15% still moves a shipped circuit by up to 2.1%.
 - The lap time carries the words "smooth baseline" beside it, in both languages.
 - "Local mode" and "Local fallback" read "Runs in your browser", and the solver's name moved to "How this lap was solved". The two cases that need attention, the coarser fallback solver and a margin that was not kept, are shown in the open.
 - The speed chart gives each pedal a lane of its own and shades and numbers the braking zones.
@@ -50,10 +60,14 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ### Fixed
 
+- Baltar is driven clockwise, as it is raced. Its file took the direction from the order the map was drawn in, so every braking point was for the lap run backwards.
+- The braking table says where its distances count from. On a circuit taken from a map that is where the outline begins, and not the start line painted on the track, which the table used to claim.
+- The numbers on the map keep off the arrow and the word at the start line, and a table of sixteen corners or more still prints on one page.
+- `scripts/import_osm_kart_track.py` writes UTF-8 on Windows too, and can read a saved answer with many circuits in it instead of asking the public server for each.
 - A GPS file of several laps is no longer turned away as a centreline that crosses itself, or as a circuit too long for karts. A file with no lap in it, such as a drive along the pit lane, says so and leaves the lap on screen alone.
 - A swipe that starts on the map or on the chart scrolls the page on a phone. Both used to swallow it.
 - The last lap, shown while an input is out of range, is readable: it was faded below the contrast that WCAG AA asks for.
-- Braking points no longer go missing. The list came from the solver's raw markers, was cut to twelve events of any kind and then to ten, so Adria showed one of its nine braking zones and Baltar one of eight. The table is read off the same drive modes that colour the line, and a test holds the two equal on all seven circuits with two karts.
+- Braking points no longer go missing. The list came from the solver's raw markers, was cut to twelve events of any kind and then to ten, so Adria showed one of its nine braking zones and Baltar one of eight. The table is read off the same drive modes that colour the line, and a test holds the two equal on every circuit with two karts.
 - Choosing another circuit no longer draws the previous circuit's line over it, or keeps its lap time. While a point is being moved the old line is faded and the lap is headed "Previous lap".
 - The margin is kept on the finished line. The solver holds it at its own stations against a smoothed corridor, so with the 200 samples the app used, the kart hung over the drawn edge on all four real circuits, by 42 cm on Adria. The solver is unchanged; the app now asks it for enough extra margin to end up with the one the user typed, and asks the Python engine for the same.
 - A kart held at its top speed is drawn on the throttle. The solver reports no throttle there, since there is no acceleration left to ask for, and the map showed the fastest part of the lap as coasting.

@@ -14,7 +14,7 @@ import { chromium } from '@playwright/test'
 const ROOT = resolve(import.meta.dirname, '../../..')
 const BASE_URL = process.env.CARD_URL ?? 'http://localhost:4173'
 // The one the app opens on, so the page behind the card shows the same thing.
-const CIRCUIT = 'volta-redonda'
+const CIRCUIT = 'le-mans'
 
 const CARDS = [
   { file: 'apps/web/public/share-card.png', width: 1200, height: 630 },
@@ -76,7 +76,7 @@ try {
       const time = document.createElement('b')
       time.textContent = text('.lap-figure strong')
       const place = document.createElement('span')
-      place.textContent = 'estimated lap, Volta Redonda'
+      place.textContent = `estimated lap, ${text('.track-heading h2')}`
       add('p', 'lap', time, place)
       add('p', 'credit', 'Track shape © OpenStreetMap contributors')
       document.body.append(card)

@@ -1,10 +1,10 @@
 # OpenKartLine
 
-![OpenKartLine racing line lab](docs/assets/openkartline-logo.svg)
+**Escolha a pista e o kart e veja onde frear.** Você recebe a linha de corrida, um ponto de frenagem para cada curva e o tempo de volta estimado. Roda no navegador, de graça e sem conta.
 
-> Desenhe ou importe uma pista de kart, escolha a categoria do kart e receba a linha de corrida, os pontos de frenagem, o gráfico de velocidade e o tempo de volta estimado. No navegador, grátis e sem conta.
+**[▶ Abrir o app](https://navesz.github.io/openkartline/)** · [Read in English](README.md)
 
-**[▶ Testar a demo web](https://navesz.github.io/openkartline/)**
+[![O app repetindo uma volta em Genk, Lonato e Le Mans: o kart anda pela linha de corrida enquanto a tabela de frenagem e o gráfico de velocidade o acompanham](docs/assets/openkartline-demo.gif)](https://navesz.github.io/openkartline/)
 
 [![CI](https://github.com/Navesz/openkartline/actions/workflows/ci.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml)
@@ -12,40 +12,60 @@
 [![Licença](https://img.shields.io/github/license/Navesz/openkartline)](LICENSE)
 [![Estado](https://img.shields.io/badge/estado-alpha-orange)](docs/ROADMAP.md)
 
-[Read in English](README.md) · [Roadmap](docs/ROADMAP.md) · [Contribuir](CONTRIBUTING.md)
+O app abre em inglês. Para ver em português, toque em PT no alto da tela.
 
-[![Demo do OpenKartLine: desenhe a pista, calcule e veja a linha de corrida, o perfil de velocidade e o tempo de volta](docs/assets/openkartline-demo.gif)](https://navesz.github.io/openkartline/)
+## O que ele faz
 
-**Estado: alpha.** Leia todo tempo de volta, velocidade e ponto de frenagem que ele mostra como uma estimativa.
+- **Diz onde frear.** Uma linha para cada curva: onde frear, a velocidade mínima e onde voltar a acelerar. As mesmas curvas aparecem numeradas no mapa e no gráfico de velocidade, e dá para assistir à volta.
+- **Conhece pistas de verdade, e aceita a sua.** São 27 circuitos reais na lista. Para qualquer outro, importe uma sessão de GPS e ele acha as voltas, contorne uma foto ou desenhe.
+- **Vai com você para a pista.** Funciona no celular. Mande uma volta por um link que abre a mesma pista, o mesmo kart e o mesmo tempo, ou imprima o mapa e a tabela em uma página.
+
+## Sua pista pode estar aqui
+
+Cada link abre o circuito, já calculado.
+
+| País | Circuitos |
+|---|---|
+| Alemanha | [Wackersdorf](https://navesz.github.io/openkartline/#track=wackersdorf) |
+| Bélgica | [Genk](https://navesz.github.io/openkartline/#track=genk) |
+| Brasil | [Foz do Iguaçu](https://navesz.github.io/openkartline/#track=foz-do-iguacu) · [Limeira](https://navesz.github.io/openkartline/#track=limeira) · [Tarumã](https://navesz.github.io/openkartline/#track=taruma) · [Volta Redonda (traçado curto)](https://navesz.github.io/openkartline/#track=volta-redonda) |
+| Canadá | [Greg Moore (Chilliwack)](https://navesz.github.io/openkartline/#track=greg-moore) |
+| Dinamarca | [Rødby](https://navesz.github.io/openkartline/#track=rodby) |
+| Eslováquia | [Slovak Karting Center](https://navesz.github.io/openkartline/#track=slovak-karting) |
+| Espanha | [Campillos](https://navesz.github.io/openkartline/#track=campillos) · [MotorLand Aragón](https://navesz.github.io/openkartline/#track=motorland-aragon) |
+| Estados Unidos | [New Castle](https://navesz.github.io/openkartline/#track=new-castle) · [SpeedSportz (New Caney)](https://navesz.github.io/openkartline/#track=speedsportz) |
+| França | [Aunay-les-Bois (Essay)](https://navesz.github.io/openkartline/#track=aunay-les-bois) · [Jean Brun (Varennes-sur-Allier)](https://navesz.github.io/openkartline/#track=varennes) · [JPR (Ostricourt)](https://navesz.github.io/openkartline/#track=ostricourt) · [Le Mans](https://navesz.github.io/openkartline/#track=le-mans) · [Val d'Argenton](https://navesz.github.io/openkartline/#track=argenton) |
+| Itália | [Adria](https://navesz.github.io/openkartline/#track=adria) · [Napoli (Sarno)](https://navesz.github.io/openkartline/#track=sarno) · [South Garda (Lonato)](https://navesz.github.io/openkartline/#track=lonato) · [Viterbo](https://navesz.github.io/openkartline/#track=viterbo) |
+| Macau | [Coloane](https://navesz.github.io/openkartline/#track=macau) |
+| Portugal | [Baltar](https://navesz.github.io/openkartline/#track=baltar) · [Castelo Branco](https://navesz.github.io/openkartline/#track=castelo-branco) |
+| Reino Unido | [Larkhall](https://navesz.github.io/openkartline/#track=larkhall) · [Shenington](https://navesz.github.io/openkartline/#track=shenington) |
+
+Os traçados são do OpenStreetMap, © seus colaboradores, sob a ODbL. [De onde vem cada um](examples/tracks/README.md), e como foi conferido, está escrito. A sua não está? [Adicione](https://github.com/Navesz/openkartline/issues/41).
+
+## O que ele não faz
+
+**Isto é um alpha.** Leia todo tempo de volta, velocidade e ponto de frenagem como uma estimativa.
 
 - Ele trata o kart como um único ponto com limites de potência, frenagem e aderência (um modelo point-mass quase estacionário), numa pista plana e seca, com aderência uniforme.
-- A linha de corrida é uma linha-base suave, não uma linha comprovadamente mais rápida.
-- O modelo ainda não foi validado contra tempos de volta reais.
+- A linha de corrida é uma linha-base suave, não a mais rápida. O solver procura a que menos se curva, e essa fica aberta onde um piloto encostaria no ápice.
+- O modelo ainda não foi validado contra tempos de volta reais. O [relatório de validação](docs/VALIDATION_REPORT.md) registra o que já foi verificado e o que isso não prova.
+- É uma ferramenta de engenharia e aprendizado, não um sistema de segurança. Confira o que ele diz aos poucos, em um lugar controlado.
 
-O [relatório de validação](docs/VALIDATION_REPORT.md) registra o que já foi verificado e o que isso não prova.
+Diga onde ele erra. Se você conhece uma pista ou um kart melhor do que o modelo, [abra uma discussão](https://github.com/Navesz/openkartline/discussions) ou [ofereça dados de volta](https://github.com/Navesz/openkartline/issues/new?template=data_contribution.yml).
 
-Diga onde ele erra. Se você conhece uma pista ou um kart melhor do que o modelo, [abra uma discussão](https://github.com/Navesz/openkartline/discussions), ajude a [adicionar um circuito real](https://github.com/Navesz/openkartline/issues/41) ou [ofereça dados de volta ou uma fixture de pista](https://github.com/Navesz/openkartline/issues/new?template=data_contribution.yml).
-
-O OpenKartLine transforma o formato métrico de uma pista e as características do kart em uma estimativa explicável de volta: linha-base, perfil de velocidade, tempo estimado e referências de frenagem, ápice e retomada. O alpha já funciona no navegador sem conta; quando o motor Python local está disponível, a mesma interface passa automaticamente a usar sua geometria e simulação point-mass mais rigorosas.
-
-Este é um projeto de engenharia e aprendizado, não um sistema de segurança. O resultado atual é uma estimativa de planejamento ainda sem validação em pista e deve ser conferido progressivamente em ambiente controlado.
-
-## O que já funciona
+## Tudo o que há nele hoje
 
 - Editar uma linha central 2D fechada, adicionar ou arrastar pontos, mover, ampliar, enquadrar e desfazer/refazer.
 - Importar uma imagem de satélite/foto e calibrar a escala com dois cliques, ou importar uma sessão de GPS (GPX/CSV): ele encontra as voltas, usa uma como linha central e mostra seu melhor tempo ao lado da estimativa.
-- Definir largura e sentido da pista ou começar com circuitos sintéticos e exemplos do OpenStreetMap.
-- Informar potência, massa, velocidade máxima, aderência lateral e capacidade de frenagem.
+- Definir largura e sentido da pista, e informar potência, massa, velocidade máxima, aderência lateral e capacidade de frenagem.
 - Calcular uma linha determinística de mínima flexão e um perfil cíclico de velocidade point-mass.
-- Ler uma tabela de frenagem: uma linha por curva, com o ponto de frenagem, a velocidade mínima e o ponto de retomada. Copie como texto ou imprima com o mapa em uma página.
-- Ver a linha colorida e os gráficos por distância sincronizados, e assistir à volta.
-- Enviar uma volta por um link que abre a mesma pista, o mesmo kart e o mesmo tempo. A volta está no próprio link, então nada é enviado a um servidor.
-- Usar no celular, na pista: amplie e mova o mapa com os dedos, toque em uma curva e leia onde frear.
+- Copiar a tabela de frenagem como texto, ou imprimir com o mapa em uma página.
+- Mandar uma volta por link. A volta está no próprio link, então nada é enviado a um servidor.
 - Salvar e reabrir projetos portáteis `.okl.json` (schema 0.2.0, com imagem de fundo opcional).
 - Rodar somente no navegador com um port TypeScript do motor (testado à paridade contra fixtures do Python) ou conectar o motor FastAPI local.
 - Receber hipóteses, erros de geometria, estado do solver, versão do modelo e diagnósticos explícitos.
 
-O solver atual é uma linha-base restrita, **não** uma trajetória de tempo mínimo global. Bordas esquerda/direita independentes, calibração por telemetria, otimização conjunta de caminho/controle e instaladores nativos estão no roadmap.
+Bordas esquerda/direita independentes, calibração por telemetria, otimização conjunta de caminho/controle e instaladores nativos estão no [roadmap](docs/ROADMAP.md).
 
 ## Como se compara
 
@@ -56,8 +76,9 @@ Simulação de tempo de volta é um campo bem servido, e para boa parte dele exi
 | [TUMFTM/global_racetrajectory_optimization](https://github.com/TUMFTM/global_racetrajectory_optimization) | Otimização de traçado por curvatura mínima e tempo mínimo, usado em corrida autônoma real | Na otimização em si, com folga. Formulações de tempo mínimo de verdade, tratamento de pista mais rico e pesquisa publicada por trás |
 | [fastest-lap](https://github.com/juanmanzanero/fastest-lap) | Simulador de dinâmica veicular com solvers de volta ótima | Fidelidade do modelo de veículo: suspensão, aerodinâmica e transferência de carga, que um modelo point-mass não tem |
 | [OpenLAP](https://github.com/mc12027/OpenLAP-Lap-Time-Simulator) | Simulador de tempo de volta em MATLAB, bem documentado | Profundidade do modelo de veículo e do material didático, se você já tem MATLAB |
+| [TUMFTM/laptime-simulation](https://github.com/TUMFTM/laptime-simulation) | Simulação de tempo de volta quase estacionária em Python, com linha de curvatura mínima | No veículo: mostra o que uma mudança no carro faz com o tempo de volta e o consumo de energia |
 
-Os três miram carros de corrida de tamanho real e esperam que você monte um ambiente Python, C++ ou MATLAB antes de ver qualquer resultado.
+Os quatro miram carros de corrida de tamanho real e esperam que você monte um ambiente Python, C++ ou MATLAB antes de ver qualquer resultado.
 
 O OpenKartLine difere no escopo e na entrega. O escopo é kart e modelo point-mass, um problema deliberadamente menor. A entrega é um editor métrico interativo mais um solver que roda sem instalação e sem conta, em que os números do navegador batem com os do Python porque o port em TypeScript é testado à paridade contra fixtures commitadas, no limite do arredondamento. Importe uma imagem de satélite ou uma volta em GPX, arraste os pontos e leia as referências de frenagem na linha.
 
@@ -68,15 +89,6 @@ Se você quer o melhor traçado possível para um carro de corrida, use o primei
 Só quer testar? A [demo web](https://navesz.github.io/openkartline/) roda no navegador, sem instalar nada.
 
 Requisitos: Node.js 24, pnpm 11 via Corepack, Python 3.11–3.14 e [uv](https://docs.astral.sh/uv/).
-
-O editor é testado em Chromium, Firefox e WebKit, porque o canvas depende
-justamente de onde eles divergem: captura de ponteiro durante o arrasto de um
-ponto de controle, `getBoundingClientRect` lido sob uma transformação de espaço
-SVG e um listener de roda não passivo para o zoom. O `canvas-gestures.spec.ts`
-exercita cada um desses pontos nos três motores, com ponteiro e roda de verdade.
-As demais specs ponta a ponta também rodam nos três, exceto a varredura de
-acessibilidade com axe, que roda só no Chromium: as regras dela descrevem a
-página, não o motor.
 
 ```bash
 git clone https://github.com/Navesz/openkartline.git

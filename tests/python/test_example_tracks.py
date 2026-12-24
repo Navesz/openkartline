@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-TRACKS = Path(__file__).resolve().parents[2] / "examples" / "tracks"
+ROOT = Path(__file__).resolve().parents[2]
+TRACKS = ROOT / "examples" / "tracks"
 APP = "https://navesz.github.io/openkartline/"
 SOURCES: dict[str, dict[str, Any]] = json.loads(
     (TRACKS / "sources.json").read_text(encoding="utf-8")
@@ -65,3 +67,11 @@ def test_circuit_carries_its_credit_and_its_line_in_the_readme(slug: str) -> Non
     assert row in readme.splitlines(), f"examples/tracks/README.md needs this line:\n{row}"
     if abs(_length_m(slug) / source["published_length_m"] - 1) > 0.05:
         assert source["note"] in readme, "a length that is off by more than 5% needs its reason"
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.pt-BR.md"])
+def test_front_page_links_every_circuit_and_no_other(name: str) -> None:
+    text = (ROOT / name).read_text(encoding="utf-8")
+    linked = re.findall(re.escape(APP) + r"#track=([a-z-]+)", text)
+    assert sorted(linked) == sorted(SOURCES)
+    assert f"{len(SOURCES)} " in text, "the page says how many there are"
