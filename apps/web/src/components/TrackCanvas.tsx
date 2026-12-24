@@ -63,6 +63,11 @@ const MODE_COLORS = { brake: '#ff5c4d', coast: '#ffd166', throttle: '#6ee7a8' }
 const LABEL_RADIUS_PX = 11
 const MIN_LINE_PX = 4.5
 const KART_LENGTH_PX = 20
+/**
+ * How far above and below its own box the map is drawn, behind the tools and
+ * the legend: the 2.9rem the stylesheet leaves for them.
+ */
+const BLEED_PX = 46
 /** What the map assumes about its own size until it has been laid out. */
 const UNMEASURED = { width: 800, height: 500 }
 /** From the edge of the road to the middle of the word beside the start line. */
@@ -273,6 +278,7 @@ export function TrackCanvas({
 
   /** CSS pixels per metre at the current zoom. */
   const scale = Math.min(surface.width / viewBox.width, surface.height / viewBox.height)
+  const shown = shownArea(viewBox, surface)
   /** A length on screen, in the metres the drawing is made of. */
   const px = (pixels: number) => pixels / scale
   const lineWidth = Math.max(LINE_WIDTH_M, px(MIN_LINE_PX))
@@ -552,14 +558,15 @@ export function TrackCanvas({
         style={{ cursor: surfaceCursor }}
       >
         <g transform="scale(1, -1)">
-          {/* Three times the view, because the map is drawn past the edges of
-              its own box, under the toolbar and the legend. */}
+          {/* The ground, for the pointer to grab: all of the stage and nothing
+              past it. Reaching over the bars below, clipped but still there, it
+              kept axe from measuring the contrast of their text. */}
           <rect
             className="canvas-bg"
-            x={viewBox.x - viewBox.width}
-            y={viewBox.y - viewBox.height}
-            width={viewBox.width * 3}
-            height={viewBox.height * 3}
+            x={shown.x}
+            y={shown.y - px(BLEED_PX)}
+            width={shown.width}
+            height={shown.height + 2 * px(BLEED_PX)}
           />
           {background && imageWidthM !== null && imageHeightM !== null && (
             // The group flips y for the whole scene, so the image needs its own
@@ -603,7 +610,7 @@ export function TrackCanvas({
               side={startLabelSide(
                 { left: startLeft, right: startRight },
                 display,
-                shownArea(viewBox, surface),
+                shown,
                 track.widthM / 2,
                 px(START_WORD_PX),
                 px(26),
