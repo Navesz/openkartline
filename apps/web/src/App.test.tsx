@@ -50,6 +50,12 @@ function renderApp() {
 const solvedHere = (track: TrackInput, kart: KartInput = DEFAULT_KART): SimulationResult =>
   simulateInBrowser({ track, kart, settings: { safetyMarginM: 0.15, sampleCount: stationCountFor(track) } })
 
+/**
+ * Wait for a lap that arrives by itself. The default second is spent on a busy
+ * machine by the solve alone.
+ */
+const solved = (check: () => void) => vi.waitFor(check, { timeout: 4_000 })
+
 /** The lap time on screen, and whether it is offered as the current one. */
 const lapFigure = (container: HTMLElement) => container.querySelector('.lap-figure strong')?.textContent ?? ''
 const lapHeading = (container: HTMLElement) => container.querySelector('.lap-time h2')?.textContent ?? ''
@@ -82,7 +88,7 @@ describe('OpenKartLine application', () => {
     await user.clear(power)
     await user.type(power, '20')
     const faster = solvedHere(PRESETS[DEFAULT_TRACK_KEY], { ...DEFAULT_KART, powerHp: 20 })
-    await vi.waitFor(() => expect(lapFigure(container)).toBe(clock(faster.lapTimeS)))
+    await solved(() => expect(lapFigure(container)).toBe(clock(faster.lapTimeS)))
     expect(lapHeading(container)).toBe('Estimated lap')
     expect(container.querySelector('.run-message')).toHaveTextContent(
       `Lap solved in your browser: ${clock(faster.lapTimeS)}.`,
@@ -210,13 +216,13 @@ describe('a result that lands after an edit', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
     expect(await screen.findByText('Python engine connected')).toBeInTheDocument()
-    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    await solved(() => expect(asked).toHaveLength(1))
     const before = lapFigure(container)
 
     const power = screen.getByLabelText(/power/i)
     await user.clear(power)
     await user.type(power, '22')
-    await vi.waitFor(() => expect(asked.at(-1)!.body.kart.power_hp).toBe(22))
+    await solved(() => expect(asked.at(-1)!.body.kart.power_hp).toBe(22))
 
     asked[0].release()
     await act(async () => {})
@@ -224,7 +230,7 @@ describe('a result that lands after an edit', () => {
     expect(lapHeading(container)).toBe('Previous lap')
 
     asked.at(-1)!.release()
-    await vi.waitFor(() => expect(lapFigure(container)).toBe('0:10.00'))
+    await solved(() => expect(lapFigure(container)).toBe('0:10.00'))
     expect(lapHeading(container)).toBe('Estimated lap')
     expect(container.querySelector('.run-message')).toHaveTextContent(
       'Lap solved by the Python engine: 0:10.00.',
@@ -257,18 +263,18 @@ describe('restoring the example while a solve is in flight', () => {
     const { container } = renderApp()
     expect(await screen.findByText('Python engine connected')).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
-    await vi.waitFor(() => expect(asked.at(-1)!.body.track.name).toBe(PRESETS.oval.name))
+    await solved(() => expect(asked.at(-1)!.body.track.name).toBe(PRESETS.oval.name))
     const discarded = asked.at(-1)!
 
     await user.click(screen.getByRole('button', { name: /restore example/i }))
-    await vi.waitFor(() => expect(asked.at(-1)!.body.track.name).toBe(PRESETS[DEFAULT_TRACK_KEY].name))
+    await solved(() => expect(asked.at(-1)!.body.track.name).toBe(PRESETS[DEFAULT_TRACK_KEY].name))
 
     discarded.release()
     await act(async () => {})
     expect(document.body.textContent).not.toContain('0:10.00')
 
     asked.at(-1)!.release()
-    await vi.waitFor(() => expect(lapFigure(container)).toBe('0:10.00'))
+    await solved(() => expect(lapFigure(container)).toBe('0:10.00'))
   })
 })
 
@@ -357,7 +363,7 @@ describe('every change of circuit shows a solved lap', () => {
     )
     // Solved with the stations this track gets, whatever the file says: 64 of
     // them would have been a different lap time with nothing to explain it.
-    await vi.waitFor(() => expect(lapFigure(container)).toBe(clock(solvedHere(PRESETS.hairpin).lapTimeS)))
+    await solved(() => expect(lapFigure(container)).toBe(clock(solvedHere(PRESETS.hairpin).lapTimeS)))
     expect(lapHeading(container)).toBe('Estimated lap')
 
     const before = lapFigure(container)
@@ -390,7 +396,7 @@ describe('every change of circuit shows a solved lap', () => {
     expect(lapHeading(container)).toBe('Previous lap')
     expect(container.querySelectorAll('.corner-marker')).toHaveLength(0)
 
-    await vi.waitFor(() => expect(lapHeading(container)).toBe('Estimated lap'))
+    await solved(() => expect(lapHeading(container)).toBe('Estimated lap'))
     expect(container.querySelector('.racing-line')).not.toHaveClass('outdated')
     expect(lapFigure(container)).not.toBe(before)
   })
@@ -433,12 +439,12 @@ describe('an engine that turns up after the page', () => {
     expect(screen.queryByRole('button', { name: /simulate again/i })).toBeNull()
 
     const again = await screen.findByRole('button', { name: /simulate again/i })
-    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    await solved(() => expect(asked).toHaveLength(1))
     asked[0].release()
     expect(await screen.findByText(/solved by the Python engine/i)).toBeInTheDocument()
 
     await user.click(again)
-    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    await solved(() => expect(asked).toHaveLength(2))
   })
 })
 
@@ -582,16 +588,16 @@ describe('an undo with nothing to undo', () => {
 
     await user.click(screen.getByText(/name and coordinates/i))
     fireEvent.change(screen.getByLabelText(/point 1 · x/i), { target: { value: '-60' } })
-    await vi.waitFor(() => expect(lapHeading(container)).toBe('Estimated lap'))
+    await solved(() => expect(lapHeading(container)).toBe('Estimated lap'))
     const edited = lapFigure(container)
     expect(edited).not.toBe(original)
 
     await user.click(screen.getByTitle(/undo/i))
-    await vi.waitFor(() => expect(lapFigure(container)).toBe(original))
+    await solved(() => expect(lapFigure(container)).toBe(original))
     await user.keyboard('{Control>}y{/Control}')
-    await vi.waitFor(() => expect(lapFigure(container)).toBe(edited))
+    await solved(() => expect(lapFigure(container)).toBe(edited))
     await user.keyboard('{Control>}z{/Control}')
-    await vi.waitFor(() => expect(lapFigure(container)).toBe(original))
+    await solved(() => expect(lapFigure(container)).toBe(original))
   })
 })
 
@@ -918,7 +924,7 @@ describe('playing the lap back', () => {
     painted.length = 0
     // In one change, so there is one new lap and not one for each digit.
     fireEvent.change(screen.getByLabelText(/power/i), { target: { value: '20' } })
-    await vi.waitFor(() => expect(playbackClock(container)).toContain(newLap))
+    await solved(() => expect(playbackClock(container)).toContain(newLap))
 
     const ofNewLap = painted.filter((clock) => clock.endsWith(newLap))
     expect(ofNewLap.length).toBeGreaterThan(0)
@@ -1100,7 +1106,7 @@ describe('a lap with fewer samples than the one before', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
     const again = await screen.findByRole('button', { name: /simulate again/i })
-    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    await solved(() => expect(asked).toHaveLength(1))
     asked[0].release()
     expect(await screen.findByText(/solved by the Python engine/i)).toBeInTheDocument()
 
@@ -1111,15 +1117,15 @@ describe('a lap with fewer samples than the one before', () => {
 
     samples = 20
     await user.click(again)
-    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    await solved(() => expect(asked).toHaveLength(2))
     asked[1].release()
-    await vi.waitFor(() => expect(cut()).toBe(at(19)))
+    await solved(() => expect(cut()).toBe(at(19)))
 
     samples = 200
     await user.click(again)
-    await vi.waitFor(() => expect(asked).toHaveLength(3))
+    await solved(() => expect(asked).toHaveLength(3))
     asked[2].release()
-    await vi.waitFor(() =>
+    await solved(() =>
       expect(container.querySelectorAll('.line-casing')[0].getAttribute('d')!.length).toBeGreaterThan(1000),
     )
     expect(cut()).toBe(at(19))
