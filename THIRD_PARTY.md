@@ -45,16 +45,13 @@ Do not assume that public availability, a screenshot, satellite imagery access, 
 
 | Asset | Source | License | Obligation |
 |---|---|---|---|
-| `examples/tracks/volta-redonda.okl.json` | OSM way/712502411 | ODbL 1.0 | Attribution and share-alike; not Apache-2.0 |
-| `examples/tracks/adria-karting-raceway.okl.json` | OSM way/798432703 | ODbL 1.0 | Attribution and share-alike; not Apache-2.0 |
-| `examples/tracks/castelo-branco.okl.json` | OSM way/1011069080 | ODbL 1.0 | Attribution and share-alike; not Apache-2.0 |
-| `examples/tracks/baltar.okl.json` | OSM way/157249315 | ODbL 1.0 | Attribution and share-alike; not Apache-2.0 |
+| `examples/tracks/*.okl.json`, except the one below | OpenStreetMap, 27 ways listed by number in [examples/tracks/README.md](examples/tracks/README.md) | ODbL 1.0 | Attribution and share-alike; not Apache-2.0 |
 | `examples/tracks/circuito-aurora.okl.json` | Synthetic, project-authored | Apache-2.0 | None beyond the repository license |
 
 The OpenStreetMap-derived circuits are a Derivative Database under ODbL 1.0 and
 must carry "© OpenStreetMap contributors" wherever they, or a database derived
 from them, are redistributed. That includes the published web bundle, which
-compiles their geometry in, so the editor displays the credit whenever one is
+carries their geometry, so the editor displays the credit whenever one is
 loaded.
 
 Renaming a circuit does not remove the obligation: the license attaches to the
@@ -63,8 +60,11 @@ the license requires. A circuit that must not carry attribution has to be
 authored from scratch instead of derived.
 
 Per-file provenance records live in
-[examples/tracks/README.md](examples/tracks/README.md). Regenerate any of them
-with `scripts/import_osm_kart_track.py`, which records the way id it read.
+[examples/tracks/README.md](examples/tracks/README.md), with the published length
+each one was checked against. Regenerate any of them with
+`scripts/import_osm_kart_track.py`, which records the way id it read. The aerial
+pictures looked at while checking them are not in the repository, and nothing was
+traced from them.
 
 ## Papers and algorithms
 

@@ -6,6 +6,7 @@ import { DEFAULT_KART, PRESETS } from '../domain/presets'
 import { simulateInBrowser } from '../domain/simulator'
 import { stationCountFor } from '../domain/stations'
 import type { SimulationResult } from '../domain/types'
+import { formatLapTime } from '../i18n/formatNumber'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { stubPhone } from '../test/phone'
 import { ResultsPanel } from './ResultsPanel'
@@ -131,6 +132,17 @@ describe('copying the table', () => {
     // What the reader has to know, and the credit the geometry's licence asks for.
     expect(text).toMatch(/not checked against real laps/)
     expect(text).toMatch(/OpenStreetMap contributors/)
+    // A mapped outline starts wherever somebody began to draw it, and a driver
+    // counting metres from the painted line has to be told.
+    expect(text).toMatch(/from the start marked on this map. That is not the start line painted/)
+    expect(document.querySelector('.table-note')).toHaveTextContent(/not the start line painted on the track/)
+  })
+
+  it('counts from the start line on a track that somebody drew or drove', () => {
+    renderPanel({ track: PRESETS.oval })
+    expect(document.querySelector('.table-note')).toHaveTextContent(
+      'Distances count from the start line, along the racing line.',
+    )
   })
 
   it.each([
@@ -179,13 +191,13 @@ describe('what the lap time is worth', () => {
   it('names the line beside the time, in both languages', () => {
     const { unmount } = renderPanel()
     expect(screen.getByText('smooth baseline').closest('.lap-figure')).toContainElement(
-      screen.getByText('1:15.40'),
+      screen.getByText(formatLapTime(result.lapTimeS)),
     )
     unmount()
     localStorage.setItem('okl.locale', 'pt-BR')
     renderPanel()
     expect(screen.getByText('linha-base suave').closest('.lap-figure')).toContainElement(
-      screen.getByText('1:15.40'),
+      screen.getByText(formatLapTime(result.lapTimeS)),
     )
   })
 

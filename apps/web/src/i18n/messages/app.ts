@@ -61,6 +61,11 @@ export const app = defineMessages({
   },
   'app.footerSource': { en: 'Source code, Apache 2.0', 'pt-BR': 'Código-fonte, Apache 2.0' },
 
+  'app.statusFetchingCircuit': { en: 'Fetching {name}…', 'pt-BR': 'Buscando {name}…' },
+  'app.statusCircuitNotFetched': {
+    en: '{name} could not be fetched. Check your connection and pick it again.',
+    'pt-BR': 'Não foi possível buscar {name}. Confira sua conexão e escolha de novo.',
+  },
   'app.statusPresetLoaded': {
     en: '{name} loaded.',
     'pt-BR': '{name} carregado.',

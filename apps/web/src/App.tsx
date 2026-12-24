@@ -20,6 +20,7 @@ import { LapCharts } from './components/LapCharts'
 import { PlaybackBar } from './components/PlaybackBar'
 import { ResultsPanel } from './components/ResultsPanel'
 import { TrackCanvas, type EditorTool } from './components/TrackCanvas'
+import { CIRCUITS } from './domain/circuits'
 import { lapCorners } from './domain/corners'
 import { GPS_LIMITS, parseGpsFile, type DrivenLap } from './domain/gpx'
 import { frameAtElapsed, wrapElapsed, type PlaybackRate } from './domain/playback'
@@ -28,6 +29,7 @@ import {
   DEFAULT_KART,
   DEFAULT_MARGIN_M,
   DEFAULT_TRACK_KEY,
+  loadCircuits,
   PRESETS,
   sharesLayout,
   trackPresetKeyFor,
@@ -42,6 +44,7 @@ import {
 } from './domain/trackImage'
 import type { KartInput, Point, ResultNote, TrackInput } from './domain/types'
 import { INPUT_LIMITS, validateSimulationInput, validationErrorNotes } from './domain/validation'
+import { useCircuits } from './hooks/useCircuits'
 import { useHistory } from './hooks/useHistory'
 import { useLap } from './hooks/useLap'
 import { usePhone } from './hooks/usePhone'
@@ -49,7 +52,13 @@ import { useI18n } from './i18n/context'
 import { formatLapTime } from './i18n/formatNumber'
 import { LOCALES, LOCALE_LABEL } from './i18n/locales'
 import { checkApiHealth } from './services/api'
-import { addressFragment, lapFragment, readLapFragment, type SharedLap } from './services/lapLink'
+import {
+  addressFragment,
+  lapFragment,
+  namesUnfetchedCircuit,
+  readLapFragment,
+  type SharedLap,
+} from './services/lapLink'
 import { downloadProject, parseProject, toProject } from './services/projectFile'
 import { noteForError, notesForError } from './domain/localisedError'
 
@@ -58,10 +67,10 @@ function freshPreset(key: string): TrackInput {
   return { ...preset, centerline: clonePoints(preset.centerline) }
 }
 
-/** The lap in the page's address, or why it cannot be opened, or `null` when there is none. */
-function lapInAddress(): SharedLap | ResultNote[] | null {
+/** The lap in an address, or why it cannot be opened, or `null` when there is none. */
+function lapIn(hash: string): SharedLap | ResultNote[] | null {
   try {
-    return readLapFragment(window.location.hash)
+    return readLapFragment(hash)
   } catch (error) {
     return [
       { key: 'share.openFailed' },
@@ -100,7 +109,7 @@ export default function App() {
   const phone = usePhone()
   // Read once, before anything is drawn, so that whoever opens a link sees that
   // lap and not the example first.
-  const [opening] = useState(lapInAddress)
+  const [opening] = useState(() => lapIn(window.location.hash))
   const opened = opening && !Array.isArray(opening) ? opening : null
   const trackHistory = useHistory<TrackInput>(opened?.track ?? freshPreset(DEFAULT_TRACK_KEY))
   const track = trackHistory.value
@@ -111,7 +120,8 @@ export default function App() {
    * loading Technical, loading Oval, then undoing left the picker naming Oval
    * over Technical's geometry.
    */
-  const trackPresetKey = useMemo(() => trackPresetKeyFor(track), [track])
+  const circuits = useCircuits()
+  const trackPresetKey = useMemo(() => trackPresetKeyFor(track, circuits), [track, circuits])
   const [kart, setKart] = useState<KartInput>(opened?.kart ?? DEFAULT_KART)
   const [safetyMarginM, setSafetyMarginM] = useState(opened?.safetyMarginM ?? DEFAULT_MARGIN_M)
   // The station count follows the track. A project file carries one too, and it
@@ -140,6 +150,9 @@ export default function App() {
    * brings back both.
    */
   const [driven, setDriven] = useState<{ on: Point[]; lap: DrivenLap } | null>(null)
+  /** The circuit that was picked before its shape was here. The map keeps the one it has. */
+  const [awaited, setAwaited] = useState<string | null>(null)
+  const latestRequest = useRef<object | null>(null)
   const unmounted = useRef(false)
   /**
    * Bumped with every change that replaces the circuit rather than editing it.
@@ -147,7 +160,12 @@ export default function App() {
    * paint, so it has to go in the same commit as the change itself.
    */
   const [replacement, setReplacement] = useState(0)
-  const replaced = useCallback(() => setReplacement((value) => value + 1), [])
+  const replaced = useCallback(() => {
+    setReplacement((value) => value + 1)
+    // Whatever was still on its way has been overtaken.
+    latestRequest.current = null
+    setAwaited(null)
+  }, [])
 
   const inputs = useMemo(() => ({ track, kart, settings }), [track, kart, settings])
   // A browser result does not mean the engine is gone. `runSimulation` falls
@@ -220,6 +238,30 @@ export default function App() {
     return () => {
       unmounted.current = true
     }
+  }, [])
+
+  // The other circuits, as soon as the first one is on screen. Whoever picks one
+  // sooner asks for them again, and hears about it if they cannot be had.
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadCircuits().catch(() => undefined))
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  /** Do something that needs the shape of a circuit, now or as soon as it is here. */
+  const whenFetched = useCallback((waits: boolean, action: () => void, failed: () => void) => {
+    if (!waits) {
+      action()
+      return
+    }
+    const request = {}
+    latestRequest.current = request
+    const settle = (then: () => void) => () => {
+      if (latestRequest.current !== request || unmounted.current) return
+      latestRequest.current = null
+      setAwaited(null)
+      then()
+    }
+    loadCircuits().then(settle(action), settle(failed))
   }, [])
 
   useEffect(() => {
@@ -315,7 +357,17 @@ export default function App() {
   // loads nothing. One that cannot be opened leaves what is on screen alone.
   useEffect(() => {
     const onHashChange = () => {
-      const found = lapInAddress()
+      // Kept as it came: the address goes back to what is on screen meanwhile.
+      const { hash } = window.location
+      // Without the shape, reading it is what says why it cannot be opened.
+      whenFetched(
+        namesUnfetchedCircuit(hash),
+        () => open(hash),
+        () => open(hash),
+      )
+    }
+    const open = (hash: string) => {
+      const found = lapIn(hash)
       if (!found) return
       if (Array.isArray(found)) {
         setNotice({ level: 'error', notes: found })
@@ -331,11 +383,11 @@ export default function App() {
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
-  }, [openLap])
+  }, [openLap, whenFetched])
 
   const fragment = useMemo(
-    () => (hasErrors ? null : lapFragment({ track, kart, safetyMarginM })),
-    [hasErrors, kart, safetyMarginM, track],
+    () => (hasErrors ? null : lapFragment({ track, kart, safetyMarginM }, circuits)),
+    [circuits, hasErrors, kart, safetyMarginM, track],
   )
   /**
    * The address says what is on screen or says nothing, so that a copy of it,
@@ -346,7 +398,7 @@ export default function App() {
   useEffect(() => {
     const { hash, pathname, search } = window.location
     if (hash.length > 1 && hash.slice(1) === fragment) return
-    const wanted = hasErrors ? '' : addressFragment({ track, kart, safetyMarginM })
+    const wanted = hasErrors ? '' : addressFragment({ track, kart, safetyMarginM }, circuits)
     let ours = true
     try {
       ours = readLapFragment(hash) !== null
@@ -359,7 +411,7 @@ export default function App() {
     } catch {
       // Some embedded pages may not touch their address. The lap is unaffected.
     }
-  }, [fragment, hasErrors, kart, safetyMarginM, track])
+  }, [circuits, fragment, hasErrors, kart, safetyMarginM, track])
 
   const updateTrack = (patch: Partial<TrackInput>) => {
     trackHistory.set((current) => ({ ...current, ...patch }))
@@ -377,9 +429,14 @@ export default function App() {
   const succeed = (...notes: ResultNote[]) => setNotice({ level: 'success', notes })
   const fail = (...notes: ResultNote[]) => setNotice({ level: 'error', notes })
 
-  const selectPreset = (key: string) => {
+  const latestTrack = useRef(track)
+  useEffect(() => {
+    latestTrack.current = track
+  }, [track])
+
+  const loadPreset = (key: string) => {
     const next = freshPreset(key)
-    const photo = track.background
+    const photo = latestTrack.current.background
     // The photo stays, whichever circuit is loaded. What a photograph shows is
     // known only to the person looking at it: this app never reads the picture,
     // so a rule for when to drop it can only guess, and the run bar stated the
@@ -405,6 +462,19 @@ export default function App() {
       ],
       quiet: !photo,
     })
+  }
+
+  const selectPreset = (key: string) => {
+    const waits = !(key in PRESETS)
+    if (waits) {
+      setAwaited(key)
+      setNotice(null)
+    }
+    whenFetched(
+      waits,
+      () => loadPreset(key),
+      () => fail({ key: 'app.statusCircuitNotFetched', params: { name: CIRCUITS[key].name } }),
+    )
   }
 
   /** On a phone the table and the forms are under the map, which is where what they do shows. */
@@ -547,14 +617,16 @@ export default function App() {
    * that could not be solved is never left out, whatever else there is to say.
    */
   const solving = lap.waiting && apiAvailable
-  const status: 'running' | 'success' | 'error' =
-    lap.refusal.length || notice?.level === 'error' || (hasErrors && !notice)
+  const status: 'running' | 'success' | 'error' = awaited
+    ? 'running'
+    : lap.refusal.length || notice?.level === 'error' || (hasErrors && !notice)
       ? 'error'
       : solving
         ? 'running'
         : 'success'
   const lapStatus = (): ResultNote[] => {
     // On a phone the panel that lists them may be closed, or a screen away.
+    if (awaited) return [{ key: 'app.statusFetchingCircuit', params: { name: CIRCUITS[awaited].name } }]
     if (hasErrors) return phone ? validationErrorNotes(issues) : [{ key: 'app.statusFixInputs' }]
     if (lap.refusal.length) return lap.refusal
     if (solving || !result) return [{ key: 'app.statusSolving' }]
@@ -821,7 +893,7 @@ export default function App() {
             the stylesheet, so that Tab and a screen reader go the same way as
             the eye. The keys keep it one tree: turning a phone loses nothing. */}
         <div className="workspace-grid">
-          <CircuitPicker track={track} trackPresetKey={trackPresetKey} onPreset={selectPreset} />
+          <CircuitPicker track={track} trackPresetKey={awaited ?? trackPresetKey} onPreset={selectPreset} />
           {phone ? [lapView, results, forms] : [forms, lapView, results]}
         </div>
       </main>

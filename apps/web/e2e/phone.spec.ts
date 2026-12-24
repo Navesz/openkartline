@@ -1,5 +1,6 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
 import { TRACK_PNG } from './fixtures'
+import { OPENING } from './tracks'
 
 /**
  * The phone layout, held to numbers, and the map under real fingers.
@@ -182,7 +183,7 @@ test('the forms are after the results for Tab too, and open from the lap', async
   await page.locator('#power').fill('20')
   const message = page.locator('.run-message')
   await expect(message).toHaveText(/^Lap solved in your browser: \d:\d\d\.\d\d\.$/)
-  await expect(message).not.toHaveText(/0:53\.19/)
+  await expect(message).not.toContainText(OPENING.lap)
   await expect(message).toBeInViewport({ ratio: 1 })
 })
 
@@ -192,7 +193,7 @@ test('turning the phone on its side loses nothing, and still fits the map in the
   await open(page)
   await page.getByRole('button', { name: /Kart and driver/ }).click()
   await page.locator('#power').fill('20')
-  await expect(page.locator('.lap-figure strong')).not.toHaveText('0:53.19')
+  await expect(page.locator('.lap-figure strong')).not.toHaveText(OPENING.lap)
   await page.locator('.corner-marker').nth(2).tap()
   // Past the width of the phone layout, onto the one with the forms at the side.
   await page.setViewportSize({ width: 1024, height: 700 })
@@ -366,7 +367,7 @@ test.describe('under real fingers', () => {
   test('editing, a finger drags the nearest point, and two of them still zoom', async ({ page }) => {
     await open(page)
     await page.getByRole('button', { name: 'Edit track' }).tap()
-    await expect(page.locator('.control-point')).toHaveCount(76)
+    await expect(page.locator('.control-point')).toHaveCount(OPENING.points)
     const lap = await page.locator('.lap-figure strong').textContent()
     const centres = () =>
       page.locator('.control-point').evaluateAll((points) => points.map((point) => point.getAttribute('cx')))

@@ -62,6 +62,12 @@ export const results = defineMessages({
     en: 'Distances count from the start line, along the racing line.',
     'pt-BR': 'As distâncias contam da linha de largada, ao longo da trajetória.',
   },
+  // A mapped outline begins wherever whoever drew it began.
+  'results.tableNoteMapped': {
+    en: 'Distances count along the racing line, from the start marked on this map. That is not the start line painted on the track.',
+    'pt-BR':
+      'As distâncias contam ao longo da trajetória, a partir da largada marcada neste mapa. Ela não é a linha de largada pintada na pista.',
+  },
 
   'results.copy': { en: 'Copy', 'pt-BR': 'Copiar' },
   'results.copied': { en: 'Copied', 'pt-BR': 'Copiado' },

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { PRESETS } from '../src/domain/presets'
 import { asGpx, drivenSession } from '../src/test/session'
+import { OPENING, shippedTrack } from './tracks'
 import { TRACK_PNG } from './fixtures'
 
 const GPX_LAP = `<?xml version="1.0"?>
@@ -78,7 +78,7 @@ test('imports a GPX lap as a editable centerline', async ({ page }) => {
   })
   await expect(page.getByText(/GPS imported/i)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Estimated lap' })).toBeVisible()
-  await expect(page.locator('.lap-figure strong')).not.toHaveText('0:53.19')
+  await expect(page.locator('.lap-figure strong')).not.toHaveText(OPENING.lap)
   // The credit belonged to the shape the trace replaced.
   await expect(page.getByText(/OpenStreetMap contributors/)).toBeHidden()
 })
@@ -86,7 +86,7 @@ test('imports a GPX lap as a editable centerline', async ({ page }) => {
 test('imports a whole session, pits and all, as one lap beside the best one driven', async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort())
   await page.goto('./')
-  const { points, lapTimeS } = drivenSession(PRESETS.casteloBranco, { laps: 8 })
+  const { points, lapTimeS } = drivenSession(shippedTrack('castelo-branco'), { laps: 8 })
   await page.getByLabel('Import GPS track').setInputFiles({
     name: 'Castelo, second session.gpx',
     mimeType: 'application/gpx+xml',

@@ -7,7 +7,7 @@ import { usePhone } from '../hooks/usePhone'
 import { useI18n } from '../i18n/context'
 import { formatLapTime } from '../i18n/formatNumber'
 import type { MessageKey } from '../i18n/messages'
-import { kartLine, lapSummary } from './lapSummary'
+import { distanceNote, kartLine, lapSummary } from './lapSummary'
 
 interface ResultsPanelProps {
   track: TrackInput
@@ -164,7 +164,7 @@ export function ResultsPanel({
                 ))}
               </tbody>
             </table>
-            <p className="table-note">{t('results.tableNote')}</p>
+            <p className="table-note">{t(distanceNote(track))}</p>
           </>
         )}
         <TakeAway text={lapSummary({ track, kart, result, corners }, t, n)} disabled={!current} />

@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { asGpx, drivenSession, randomFrom } from '../test/session'
 import { parseGpsFile } from '../domain/gpx'
 import { LocalisedError } from '../domain/localisedError'
-import { DEFAULT_KART, DEFAULT_MARGIN_M, KART_PRESETS, PRESETS, toKartInput } from '../domain/presets'
+import {
+  DEFAULT_KART,
+  DEFAULT_MARGIN_M,
+  DEFAULT_TRACK_KEY,
+  KART_PRESETS,
+  PRESETS,
+  toKartInput,
+} from '../domain/presets'
 import { simulateInBrowser } from '../domain/simulator'
 import { stationCountFor } from '../domain/stations'
 import type { KartInput, TrackInput } from '../domain/types'
@@ -57,6 +64,7 @@ describe('a link to a shipped circuit', () => {
       'track=adria&kart=senior',
     )
     expect(lapFragment(lapOn(PRESETS.voltaRedonda))).toBe('track=volta-redonda')
+    expect(lapFragment(lapOn(PRESETS.fozDoIguacu))).toBe('track=foz-do-iguacu')
     expect(lapFragment(lapOn(PRESETS.adria, { ...DEFAULT_KART, driverMassKg: 82 }))).toBe(
       'track=adria&driver=82',
     )
@@ -87,7 +95,7 @@ describe('a link to a shipped circuit', () => {
       lapOn(PRESETS.voltaRedonda, toKartInput(KART_PRESETS.senior)),
     )
     expect(readLapFragment('#kart=senior')).toEqual(
-      lapOn(PRESETS.voltaRedonda, toKartInput(KART_PRESETS.senior)),
+      lapOn(PRESETS[DEFAULT_TRACK_KEY], toKartInput(KART_PRESETS.senior)),
     )
   })
 
@@ -266,10 +274,10 @@ describe('a fragment that is not a lap', () => {
 
 describe('what the address bar says by itself', () => {
   it('names what was picked from a list, and nothing that was typed, driven or drawn', () => {
-    expect(addressFragment(lapOn(PRESETS.voltaRedonda))).toBe('')
+    expect(addressFragment(lapOn(PRESETS[DEFAULT_TRACK_KEY]))).toBe('')
     expect(addressFragment(lapOn(PRESETS.adria))).toBe('track=adria')
-    expect(addressFragment(lapOn(PRESETS.voltaRedonda, toKartInput(KART_PRESETS.junior)))).toBe(
-      'track=volta-redonda&kart=junior',
+    expect(addressFragment(lapOn(PRESETS[DEFAULT_TRACK_KEY], toKartInput(KART_PRESETS.junior)))).toBe(
+      'track=le-mans&kart=junior',
     )
     expect(addressFragment(lapOn(PRESETS.adria, { ...DEFAULT_KART, driverMassKg: 82 }))).toBe('')
     expect(addressFragment({ ...lapOn(PRESETS.adria), safetyMarginM: 0.3 })).toBe('')

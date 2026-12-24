@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { OPENING } from './tracks'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort())
@@ -8,7 +9,7 @@ test('opens on a real circuit, already solved, with nothing in the way of the li
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Volta Redonda layout/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: `${OPENING.name} layout` })).toBeVisible()
   await expect(page.getByText('Runs in your browser')).toBeVisible()
   await expect(page.locator('.control-point')).toHaveCount(0)
 
@@ -21,7 +22,7 @@ test('opens on a real circuit, already solved, with nothing in the way of the li
   await expect(page.locator('.lap-figure')).toHaveText(/^\d:\d\d\.\d\dsmooth baseline$/)
 
   await page.keyboard.press('v')
-  await expect(page.locator('.control-point')).toHaveCount(76)
+  await expect(page.locator('.control-point')).toHaveCount(OPENING.points)
 })
 
 test("every circuit shows its own solved lap within a second, and never the last one's line", async ({
@@ -57,7 +58,8 @@ test("every circuit shows its own solved lap within a second, and never the last
   }
 
   const picker = page.getByRole('combobox', { name: 'Circuit' })
-  for (const key of ['adria', 'casteloBranco', 'baltar', 'technical', 'oval', 'hairpin', 'voltaRedonda']) {
+  const keys = ['adria', 'casteloBranco', 'baltar', 'technical', 'oval', 'hairpin', 'voltaRedonda', 'sarno']
+  for (const key of [...keys, OPENING.key]) {
     const before = await page.evaluate(() => (window as unknown as Watched).seen.length)
     await picker.selectOption(key)
     await expect
@@ -73,9 +75,9 @@ test("every circuit shows its own solved lap within a second, and never the last
   const frames = await page.evaluate(() => (window as unknown as Watched).seen)
   // One frame per circuit: road, line and time all change together. A line
   // left over from the circuit before would be a frame of its own.
-  expect(frames).toHaveLength(8)
-  expect(new Set(frames.map((frame) => frame.lap)).size).toBe(7)
-  expect(frames[7]).toMatchObject({ road: frames[0].road, line: frames[0].line, lap: frames[0].lap })
+  expect(frames).toHaveLength(10)
+  expect(new Set(frames.map((frame) => frame.lap)).size).toBe(9)
+  expect(frames[9]).toMatchObject({ road: frames[0].road, line: frames[0].line, lap: frames[0].lap })
 })
 
 test('draws each corner number on its own marker', async ({ page }) => {
@@ -113,9 +115,14 @@ test('keeps the corner numbers and the name of the track clear of the tools on a
   // Portuguese has the longer words, and pushed the name under the buttons.
   await page.getByRole('button', { name: 'PT' }).click()
   const picker = page.getByRole('combobox', { name: 'Circuito' })
-  for (const key of ['voltaRedonda', 'adria', 'casteloBranco', 'baltar', 'technical', 'oval', 'hairpin']) {
+  const keys = await picker
+    .locator('option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))
+  expect(keys.length).toBeGreaterThanOrEqual(30)
+  for (const key of keys) {
     await picker.selectOption(key)
     await expect(picker).toHaveValue(key)
+    await expect(page.locator('.run-bar.running')).toHaveCount(0)
     const covered = await page.evaluate(() => {
       const boxesOf = (selector: string) =>
         [...document.querySelectorAll(selector)].map((element) => ({
@@ -195,10 +202,10 @@ test('a click on a row lights the same corner on the map and in the chart', asyn
 test('prints the map and the whole table on one A4 page', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can print to a file')
   await page.goto('./')
-  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('casteloBranco')
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('campillos')
   await page.getByRole('combobox', { name: 'Class' }).selectOption('senior')
-  // The longest table of the shipped circuits and the two karts in the fixtures.
-  await expect.poll(() => page.locator('.braking-table tbody tr').count()).toBeGreaterThan(12)
+  // The longest table of the shipped circuits with the two karts in the fixtures.
+  await expect.poll(() => page.locator('.braking-table tbody tr').count()).toBe(17)
 
   await page.emulateMedia({ media: 'print' })
   await expect(page.locator('.braking-table')).toBeVisible()
@@ -216,7 +223,7 @@ test('prints the map and the whole table on one A4 page', async ({ page, browser
 
   // The same sheet from a phone, whose layout is for the screen alone.
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.getByRole('heading', { name: 'Kartódromo de Castelo Branco' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Kartcenter Campillos' })).toBeVisible()
   await expect(page.locator('.kart-line')).toBeVisible()
   expect(await pages()).toBe(1)
 })

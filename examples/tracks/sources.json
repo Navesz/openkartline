@@ -1,0 +1,246 @@
+{
+  "adria": {
+    "way": 798432703,
+    "way_version": 1,
+    "extracted": "2026-08-10",
+    "published_length_m": 1302,
+    "published_by": "FIA Karting, homologated circuits, 15 June 2021",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2021-06/Homologations_circuits_Liste_WEB_0.pdf",
+    "direction_from": "oneway tag of the way"
+  },
+  "argenton": {
+    "way": 183168450,
+    "way_version": 6,
+    "extracted": "2026-12-24",
+    "published_length_m": 1280,
+    "published_by": "FIA Karting, homologated circuits, 5 January 2024",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2024-01/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "oneway tag of the way; painted start grid"
+  },
+  "aunay-les-bois": {
+    "way": 121084004,
+    "way_version": 7,
+    "extracted": "2026-12-24",
+    "published_length_m": 1213,
+    "published_by": "FIA Karting, homologated circuits, 5 January 2024",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2024-01/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "painted start grid, against the node order"
+  },
+  "baltar": {
+    "way": 157249315,
+    "way_version": 5,
+    "extracted": "2026-08-10",
+    "published_length_m": 1023,
+    "published_by": "FPAK, regulations of the 2026 Portuguese championship at Baltar",
+    "published_at": "https://portal.fpak.pt/pub/doc/2928/394661",
+    "direction_from": "FPAK; painted start grid, against the node order"
+  },
+  "campillos": {
+    "way": 639076279,
+    "way_version": 1,
+    "extracted": "2026-12-24",
+    "published_length_m": 1580,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport; painted start grid, against the node order"
+  },
+  "castelo-branco": {
+    "way": 1011069080,
+    "way_version": 5,
+    "extracted": "2026-08-10",
+    "published_length_m": 1207,
+    "published_by": "FPAK, regulations of the 2026 Portuguese championship at Castelo Branco",
+    "published_at": "https://portal.fpak.pt/pub/doc/2876/388628",
+    "direction_from": "FPAK; painted start grid"
+  },
+  "foz-do-iguacu": {
+    "way": 440507747,
+    "way_version": 3,
+    "extracted": "2026-12-24",
+    "published_length_m": 770,
+    "published_by": "Portal Kart Motor, kartódromos PR",
+    "published_at": "https://www.kartmotor.com.br/kartodromos/PR",
+    "direction_from": "oneway tag of the way; painted start grid"
+  },
+  "genk": {
+    "way": 67660672,
+    "way_version": 8,
+    "extracted": "2026-12-24",
+    "published_length_m": 1360,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport; oneway tag of the way; painted start grid"
+  },
+  "greg-moore": {
+    "way": 542631786,
+    "way_version": 1,
+    "extracted": "2026-12-24",
+    "published_length_m": 1224,
+    "published_by": "Wikipedia, Greg Moore Raceway",
+    "published_at": "https://en.wikipedia.org/wiki/Greg_Moore_Raceway",
+    "direction_from": "West Coast Kart Club race listings; painted start grid"
+  },
+  "larkhall": {
+    "way": 105025364,
+    "way_version": 4,
+    "extracted": "2026-12-24",
+    "published_length_m": 1125,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "oneway tag of the way; painted start grid"
+  },
+  "le-mans": {
+    "way": 482284812,
+    "way_version": 7,
+    "extracted": "2026-12-24",
+    "published_length_m": 1384,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport; oneway tag of the way"
+  },
+  "limeira": {
+    "way": 683391769,
+    "way_version": 2,
+    "extracted": "2026-12-24",
+    "published_length_m": 1140,
+    "published_by": "Portal Kart Motor, kartódromos SP",
+    "published_at": "https://www.kartmotor.com.br/kartodromos/SP",
+    "direction_from": "painted start grid"
+  },
+  "lonato": {
+    "way": 75490872,
+    "way_version": 6,
+    "extracted": "2026-12-24",
+    "published_length_m": 1200,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport"
+  },
+  "macau": {
+    "way": 108771044,
+    "way_version": 8,
+    "extracted": "2026-12-24",
+    "published_length_m": 1203,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport; painted start grid, against the oneway tag"
+  },
+  "motorland-aragon": {
+    "way": 193752634,
+    "way_version": 6,
+    "extracted": "2026-12-24",
+    "published_length_m": 1671,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport; oneway tag of the way"
+  },
+  "new-castle": {
+    "way": 323567529,
+    "way_version": 5,
+    "extracted": "2026-12-24",
+    "published_length_m": 1609,
+    "published_by": "IAME Motorsport, tracks",
+    "published_at": "https://www.iame-motorsport.com/tracks",
+    "direction_from": "USPKS, for the 2024 Indiana Grand Prix; oneway tag of the way"
+  },
+  "ostricourt": {
+    "way": 966795288,
+    "way_version": 3,
+    "extracted": "2026-12-24",
+    "published_length_m": 1450,
+    "published_by": "FIA Karting, homologated circuits, 15 June 2021",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2021-06/Homologations_circuits_Liste_WEB_0.pdf",
+    "direction_from": "IAME Motorsport; painted start grid"
+  },
+  "rodby": {
+    "way": 648755394,
+    "way_version": 3,
+    "extracted": "2026-12-24",
+    "published_length_m": 1245,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "oneway tag of the way; painted start grid"
+  },
+  "sarno": {
+    "way": 643206090,
+    "way_version": 3,
+    "extracted": "2026-12-24",
+    "published_length_m": 1670,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport; oneway tag of the way"
+  },
+  "shenington": {
+    "way": 96878929,
+    "way_version": 6,
+    "extracted": "2026-12-24",
+    "published_length_m": 1211,
+    "published_by": "Shenington Kart Racing Club, extended circuit",
+    "published_at": "https://sheningtonkrc.co.uk/home/",
+    "direction_from": "IAME Motorsport; oneway tag of the way"
+  },
+  "slovak-karting": {
+    "way": 955299141,
+    "way_version": 5,
+    "extracted": "2026-12-24",
+    "published_length_m": 1172,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "oneway tag of the way; painted start grid"
+  },
+  "speedsportz": {
+    "way": 782311115,
+    "way_version": 3,
+    "extracted": "2026-12-24",
+    "published_length_m": 1287,
+    "published_by": "IAME Motorsport, tracks",
+    "published_at": "https://www.iame-motorsport.com/tracks",
+    "direction_from": "IAME Motorsport; oneway tag of the way"
+  },
+  "taruma": {
+    "way": 260695371,
+    "way_version": 3,
+    "extracted": "2026-12-24",
+    "published_length_m": 1030,
+    "published_by": "Portal Kart Motor, kartódromos RS",
+    "published_at": "https://www.kartmotor.com.br/kartodromos/RS",
+    "direction_from": "painted start grid"
+  },
+  "varennes": {
+    "way": 95700263,
+    "way_version": 8,
+    "extracted": "2026-12-24",
+    "published_length_m": 1500,
+    "published_by": "FIA Karting, homologated circuits, 15 June 2021",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2021-06/Homologations_circuits_Liste_WEB_0.pdf",
+    "direction_from": "IAME Motorsport; painted start grid"
+  },
+  "viterbo": {
+    "way": 312407347,
+    "way_version": 4,
+    "extracted": "2026-12-24",
+    "published_length_m": 1294,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport; oneway tag of the way"
+  },
+  "volta-redonda": {
+    "way": 712502411,
+    "way_version": 3,
+    "extracted": "2026-08-10",
+    "published_length_m": 1250,
+    "published_by": "Correio da Manhã, May 2024",
+    "published_at": "https://www.correiodamanha.com.br/correio-sul-fluminense/regiao-do-vale/2024/05/134211-senna-e-fitipaldi-passaram-por-pista-do-kartodromo-de-volta-redonda.html",
+    "direction_from": "oneway tag of the way",
+    "note": "The venue has several layouts and gives one length. This is the short one: it leaves out the extension at the eastern end, which is mapped as separate open ways. All the asphalt mapped there adds up to 1,165 m."
+  },
+  "wackersdorf": {
+    "way": 156019609,
+    "way_version": 7,
+    "extracted": "2026-12-24",
+    "published_length_m": 1190,
+    "published_by": "FIA Karting, homologated circuits, 3 February 2026",
+    "published_at": "https://www.fiakarting.com/sites/default/files/2026-02/Homologations_circuits_Liste_WEB.pdf",
+    "direction_from": "IAME Motorsport"
+  }
+}

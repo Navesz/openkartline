@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { asGpx, drivenSession, logged, normalFrom, randomFrom, type LoggedPoint } from '../test/session'
 import { catmullRomClosed, pathLength, resampleClosed, signedArea } from './geometry'
 import { gpsToTrack, parseGpsFile, type GpsTrack } from './gpx'
-import { DEFAULT_KART, PRESETS, REAL_TRACK_KEYS } from './presets'
+import { DEFAULT_KART, PRESETS } from './presets'
 import { splitLaps } from './sessionLaps'
 import { simulateInBrowser } from './simulator'
 import { stationCountFor } from './stations'
@@ -33,7 +33,7 @@ function solve({ centerline, direction }: GpsTrack) {
 }
 
 describe('a session of several laps', () => {
-  const cases = [...REAL_TRACK_KEYS, 'technical', 'hairpin'].flatMap((key) =>
+  const cases = ['voltaRedonda', 'adria', 'casteloBranco', 'baltar', 'technical', 'hairpin'].flatMap((key) =>
     [3, 5, 8].map((laps) => [key, laps] as const),
   )
 

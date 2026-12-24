@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { PRESETS } from '../src/domain/presets'
 import { asGpx, drivenSession } from '../src/test/session'
+import { OPENING, shippedTrack } from './tracks'
 
 /** Collects what the page copies, on engines that keep the clipboard from a test. */
 const watchClipboard = (page: Page) =>
@@ -43,7 +43,7 @@ test('a copied link opens the same track, kart and lap in a browser that never s
   await page.goto('./')
   // A track off a GPS file, with a point dragged and a kart typed in: nothing
   // about it is in the app the other person has.
-  const { points } = drivenSession(PRESETS.adria, { laps: 3 })
+  const { points } = drivenSession(shippedTrack('adria'), { laps: 3 })
   await page.getByLabel('Import GPS track').setInputFiles({
     name: 'Our track.gpx',
     mimeType: 'application/gpx+xml',
@@ -108,6 +108,49 @@ test('a short link opens a circuit with a class of kart, and the address keeps u
   await expect(page.locator('.lap-figure strong')).toHaveText(lap!)
 })
 
+test('a link to a circuit that is still on its way shows that circuit first, not the example', async ({
+  page,
+}) => {
+  // Held back for long enough to see whatever is drawn in the meantime.
+  await page.route('**/circuitShapes*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await route.continue()
+  })
+  await page.addInitScript(() => {
+    const names: string[] = []
+    Object.assign(window, { names })
+    new MutationObserver(() => {
+      const name = document.querySelector('.track-heading h2')?.textContent
+      if (name && names.at(-1) !== name) names.push(name)
+    }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
+  await page.goto('./#track=genk&kart=senior')
+  await expect(page.getByRole('img', { name: /Karting Genk layout/ })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Class' })).toHaveValue('senior')
+  expect(await page.evaluate(() => (window as unknown as { names: string[] }).names)).toEqual([
+    'Karting Genk',
+  ])
+  await expect(page).toHaveURL(/#track=genk&kart=senior$/)
+})
+
+test('without the shapes, the app still opens and says which circuit it could not fetch', async ({
+  page,
+}) => {
+  await page.route('**/circuitShapes*', (route) => route.abort())
+  await page.goto('./#track=genk')
+  await expect(page.locator('.run-bar.error')).toContainText('The circuit could not be fetched.')
+  await expect(page.locator('.lap-figure strong')).toHaveText(OPENING.lap)
+
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('lonato')
+  await expect(page.locator('.run-bar.error')).toContainText('South Garda Karting, Lonato could not be')
+  await expect(page.getByRole('combobox', { name: 'Circuit' })).toHaveValue(OPENING.key)
+
+  // The connection comes back, and so does the circuit, without a reload.
+  await page.unroute('**/circuitShapes*')
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('lonato')
+  await expect(page.getByRole('heading', { name: 'South Garda Karting, Lonato' })).toBeVisible()
+})
+
 for (const [kind, fragment] of [
   ['cut short', '#line=5_CAAAgBAAAgBgB&name=Half&turns=cw&width=8'],
   ['not base64 at all', '#line=%00%F0%9F%8F%81<img src=x onerror=alert(1)>&width=8&check=1'],
@@ -121,8 +164,8 @@ for (const [kind, fragment] of [
     page.on('dialog', () => errors.push('a dialog opened'))
     await page.goto(`./${fragment}`)
     await expect(page.locator('.run-bar.error')).toContainText('The lap in this link could not be opened.')
-    await expect(page.getByRole('combobox', { name: 'Circuit' })).toHaveValue('voltaRedonda')
-    await expect(page.locator('.lap-figure strong')).toHaveText('0:53.19')
+    await expect(page.getByRole('combobox', { name: 'Circuit' })).toHaveValue(OPENING.key)
+    await expect(page.locator('.lap-figure strong')).toHaveText(OPENING.lap)
     await expect(page).not.toHaveURL(/#./)
     expect(errors).toEqual([])
   })

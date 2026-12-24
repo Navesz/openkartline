@@ -34,6 +34,10 @@ export const share = defineMessages({
     en: 'The link is longer than any this app makes.',
     'pt-BR': 'O link é maior do que qualquer um que este app gera.',
   },
+  'share.circuitNotFetched': {
+    en: 'The circuit could not be fetched. Check your connection and open the link again.',
+    'pt-BR': 'Não foi possível buscar a pista. Confira sua conexão e abra o link de novo.',
+  },
   'share.linkUnknownName': {
     en: 'It names a circuit or a kart class that is not in this app.',
     'pt-BR': 'Ele cita uma pista ou categoria de kart que não existe neste app.',

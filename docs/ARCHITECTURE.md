@@ -102,6 +102,12 @@ The solver is shared with the Python engine and pinned by the parity fixtures ([
 
 The braking table is derived from the drive mode of each sample (`apps/web/src/domain/corners.ts`), the same field that colours the line, for either engine. The engine's own markers are part of the API contract and are not displayed.
 
+### The circuits arrive after the first lap
+
+The shapes of the real circuits are the project files in `examples/tracks/`, with no second copy in the app. The one it opens on is in the first download. The rest are one chunk (`apps/web/src/domain/circuitShapes.ts`), asked for as soon as the first lap is on screen. The picker lists every circuit from the start, since names and countries are small (`circuits.ts`). `PRESETS` holds the shapes that are here, and components follow it with `useCircuits`.
+
+Until a shape is here, picking its circuit leaves the map and the lap as they are and says what is being fetched. A link to one waits for it before the app is drawn, so nobody sees the example first. A shape that never comes is an error with the name of the circuit in it.
+
 ### One page, two orders
 
 On a phone the document runs circuit, map, lap, table, chart, forms; on a desktop the forms sit beside the map and come before it. `usePhone` (`apps/web/src/hooks/usePhone.ts`) holds the same media query as the stylesheet, and `App.tsx` reorders keyed children instead of mounting a second tree, so turning a phone keeps what is typed, selected and open. The document order is the reading order in both.

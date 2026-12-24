@@ -11,7 +11,6 @@ export const panel = defineMessages({
   'panel.trackAurora': { en: 'Aurora Circuit', 'pt-BR': 'Circuito Aurora' },
   'panel.trackOval': { en: 'Validation Oval', 'pt-BR': 'Oval de validação' },
   'panel.trackHairpin': { en: 'Hairpin Complex', 'pt-BR': 'Complexo Hairpin' },
-  'panel.realGroup': { en: 'Real circuits', 'pt-BR': 'Circuitos reais' },
   'panel.trackAttribution': {
     en: 'Shape: {attribution}. Traced from a map, not surveyed.',
     'pt-BR': 'Traçado: {attribution}. Tirado de um mapa, não medido no local.',

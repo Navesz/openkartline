@@ -1,8 +1,10 @@
+import { useMemo } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { PRESETS, REAL_TRACK_KEYS } from '../domain/presets'
+import { CIRCUITS } from '../domain/circuits'
 import type { TrackInput } from '../domain/types'
 import { usePhone } from '../hooks/usePhone'
 import { useI18n } from '../i18n/context'
+import type { Locale } from '../i18n/locales'
 
 interface CircuitPickerProps {
   track: TrackInput
@@ -11,10 +13,26 @@ interface CircuitPickerProps {
   onPreset: (key: string) => void
 }
 
+/** The real circuits under the country each is in, both in the reader's alphabetical order. */
+function circuitsByCountry(locale: Locale): { country: string; keys: string[] }[] {
+  const { compare } = new Intl.Collator(locale)
+  const nameOf = new Intl.DisplayNames(locale, { type: 'region' })
+  const groups = new Map<string, string[]>()
+  for (const [key, { country }] of Object.entries(CIRCUITS))
+    groups.set(country, [...(groups.get(country) ?? []), key])
+  return [...groups]
+    .map(([code, keys]) => ({
+      country: nameOf.of(code) ?? code,
+      keys: keys.sort((a, b) => compare(CIRCUITS[a].name, CIRCUITS[b].name)),
+    }))
+    .sort((a, b) => compare(a.country, b.country))
+}
+
 /** Which circuit, first of all. On a phone it is also the title of the map under it. */
 export function CircuitPicker({ track, trackPresetKey, onPreset }: CircuitPickerProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const phone = usePhone()
+  const countries = useMemo(() => circuitsByCountry(locale), [locale])
   return (
     <section className="circuit">
       <h2>{t('panel.trackHeading')}</h2>
@@ -38,18 +56,20 @@ export function CircuitPicker({ track, trackPresetKey, onPreset }: CircuitPicker
                 {t('panel.trackCustom', { name: track.name })}
               </option>
             )}
-            <optgroup label={t('panel.realGroup')}>
-              {/* Rendered from the presets rather than retyped. These are
-                  proper nouns, identical in every locale, so a second copy
-                  buys nothing and can drift -- the option for Volta Redonda
-                  already read "Kartódromo Int." while the track it selects
-                  was named "Kartódromo Internacional". */}
-              {REAL_TRACK_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {PRESETS[key].name}
-                </option>
-              ))}
-            </optgroup>
+            {/* The names come from the list the shapes are named by. These are
+                proper nouns, identical in every locale, so a second copy buys
+                nothing and can drift -- the option for Volta Redonda already
+                read "Kartódromo Int." while the track it selects was named
+                "Kartódromo Internacional". */}
+            {countries.map(({ country, keys }) => (
+              <optgroup key={country} label={country}>
+                {keys.map((key) => (
+                  <option key={key} value={key}>
+                    {CIRCUITS[key].name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
             <optgroup label={t('panel.syntheticGroup')}>
               <option value="technical">{t('panel.trackAurora')}</option>
               <option value="oval">{t('panel.trackOval')}</option>

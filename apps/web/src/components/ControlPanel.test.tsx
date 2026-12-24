@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_KART, KART_PRESETS, PRESETS, REAL_TRACK_KEYS, toKartInput } from '../domain/presets'
+import { CIRCUITS } from '../domain/circuits'
+import { DEFAULT_KART, KART_PRESETS, PRESETS, toKartInput } from '../domain/presets'
 import type { KartInput, Point, TrackInput, ValidationIssue } from '../domain/types'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useI18n } from '../i18n/context'
@@ -211,7 +212,7 @@ describe('ControlPanel accessibility', () => {
 })
 
 describe('the track picker names the tracks it selects', () => {
-  it.each(REAL_TRACK_KEYS)('offers %s under the name the preset carries', (key) => {
+  it.each(Object.keys(CIRCUITS))('offers %s under the name the preset carries', (key) => {
     // The option labels used to be retyped in the component, and one had
     // already drifted: the picker read "Kartódromo Int. de Volta Redonda"
     // while the track it selected was named "Kartódromo Internacional de
@@ -226,9 +227,44 @@ describe('the track picker names the tracks it selects', () => {
     const values = [...container.querySelectorAll('optgroup')]
       .flatMap((group) => [...group.querySelectorAll('option')])
       .map((option) => option.value)
-    for (const key of REAL_TRACK_KEYS) {
+    for (const key of Object.keys(CIRCUITS)) {
       expect(values.filter((value) => value === key)).toHaveLength(1)
     }
+  })
+
+  it('groups them by country, in the language and the alphabet of the reader', async () => {
+    const user = userEvent.setup()
+    const { container } = renderPanel()
+    function SwitchToPortuguese() {
+      const { setLocale } = useI18n()
+      return <button onClick={() => setLocale('pt-BR')}>switch</button>
+    }
+    const groups = (root: HTMLElement) =>
+      [...root.querySelectorAll('optgroup')].map((group) => ({
+        label: group.label,
+        names: [...group.querySelectorAll('option')].map((option) => option.textContent),
+      }))
+    const english = groups(container)
+    expect(english.find(({ label }) => label === 'Brazil')!.names).toContain('Kartódromo de Limeira')
+    expect(english.map(({ label }) => label).indexOf('Belgium')).toBeLessThan(
+      english.map(({ label }) => label).indexOf('Spain'),
+    )
+
+    const { container: other } = render(
+      <I18nProvider>
+        <SwitchToPortuguese />
+        <CircuitPicker track={PRESETS.oval} trackPresetKey="oval" onPreset={vi.fn()} />
+      </I18nProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: 'switch' }))
+    const portuguese = groups(other)
+    const labels = portuguese.map(({ label }) => label)
+    // Alemanha comes before Brasil, where Germany came after Brazil.
+    expect(labels.indexOf('Alemanha')).toBeLessThan(labels.indexOf('Brasil'))
+    expect(labels.indexOf('Alemanha')).toBeGreaterThanOrEqual(0)
+    expect(labels.at(-1)).toBe('Inventadas, para testar')
+    for (const { names } of [...english.slice(0, -1), ...portuguese.slice(0, -1)])
+      expect(names).toEqual([...names].sort(new Intl.Collator('en').compare))
   })
 })
 
@@ -700,7 +736,7 @@ describe('the track fields', () => {
   })
 
   it('credits the source of a track that came with an attribution', () => {
-    renderPanel({ track: PRESETS[REAL_TRACK_KEYS[0]] })
+    renderPanel({ track: PRESETS.voltaRedonda })
     expect(screen.getByText(/openstreetmap contributors/i)).toBeInTheDocument()
   })
 })

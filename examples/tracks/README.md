@@ -6,7 +6,7 @@ Every example needs a nearby source, license, coordinate-frame,
 expected-property, and privacy record. Public availability or a personal GPS
 trace is not enough to establish redistribution rights.
 
-## `circuito-aurora.okl.json` — synthetic
+## `circuito-aurora.okl.json`: synthetic
 
 A fictional local-Cartesian circuit created for OpenKartLine. It does not
 represent a real venue, contains no imagery or telemetry, and is distributed
@@ -15,7 +15,7 @@ last centerline point does not repeat the first.
 
 ## Circuits derived from OpenStreetMap
 
-The four circuits below are derived from OpenStreetMap and are **not** covered by
+Every other file here is derived from OpenStreetMap and is **not** covered by
 the repository's Apache-2.0 license. They are a Derivative Database under the
 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and
 carry its attribution and share-alike obligations.
@@ -23,12 +23,80 @@ carry its attribution and share-alike obligations.
 > © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 
 Any redistribution of these files, or of a database derived from them, must keep
-that notice — including the published web bundle, which is why the editor shows
-the credit whenever one of these circuits is loaded. See
+that notice. That includes the published web bundle, which is why the editor
+shows the credit whenever one of these circuits is loaded. See
 [THIRD_PARTY.md](../../THIRD_PARTY.md).
 
-Both were extracted with `scripts/import_osm_kart_track.py`, which records the
-way id it read so any file here can be regenerated and audited.
+The first column opens the circuit in the app. The second is the number of the
+way in OpenStreetMap: `https://www.openstreetmap.org/way/` and the number.
+
+| Circuit | OpenStreetMap way | In the file | Published length | Difference | Direction, and where it is from |
+|---|---|---|---|---|---|
+| [Adria Karting Raceway](https://navesz.github.io/openkartline/#track=adria) | 798432703, version 1 | 1,259 m, 115 points | 1,302 m, FIA Karting, homologated circuits, 15 June 2021 | -3.3% | clockwise: oneway tag of the way |
+| [Circuit d'Aunay-les-Bois, Essay](https://navesz.github.io/openkartline/#track=aunay-les-bois) | 121084004, version 7 | 1,202 m, 110 points | 1,213 m, FIA Karting, homologated circuits, 5 January 2024 | -0.9% | clockwise: painted start grid, against the node order |
+| [Circuit du Val d'Argenton](https://navesz.github.io/openkartline/#track=argenton) | 183168450, version 6 | 1,266 m, 116 points | 1,280 m, FIA Karting, homologated circuits, 5 January 2024 | -1.1% | clockwise: oneway tag of the way; painted start grid |
+| [Circuit Jean Brun, Varennes-sur-Allier](https://navesz.github.io/openkartline/#track=varennes) | 95700263, version 8 | 1,474 m, 120 points | 1,500 m, FIA Karting, homologated circuits, 15 June 2021 | -1.8% | clockwise: IAME Motorsport; painted start grid |
+| [Circuito Internazionale Napoli, Sarno](https://navesz.github.io/openkartline/#track=sarno) | 643206090, version 3 | 1,637 m, 120 points | 1,670 m, FIA Karting, homologated circuits, 3 February 2026 | -1.9% | clockwise: IAME Motorsport; oneway tag of the way |
+| [Greg Moore Raceway, Chilliwack](https://navesz.github.io/openkartline/#track=greg-moore) | 542631786, version 1 | 1,204 m, 111 points | 1,224 m, Wikipedia, Greg Moore Raceway | -1.7% | clockwise: West Coast Kart Club race listings; painted start grid |
+| [Kartcenter Campillos](https://navesz.github.io/openkartline/#track=campillos) | 639076279, version 1 | 1,557 m, 120 points | 1,580 m, FIA Karting, homologated circuits, 3 February 2026 | -1.4% | clockwise: IAME Motorsport; painted start grid, against the node order |
+| [Karting Genk](https://navesz.github.io/openkartline/#track=genk) | 67660672, version 8 | 1,296 m, 119 points | 1,360 m, FIA Karting, homologated circuits, 3 February 2026 | -4.7% | clockwise: IAME Motorsport; oneway tag of the way; painted start grid |
+| [Kartódromo de Baltar](https://navesz.github.io/openkartline/#track=baltar) | 157249315, version 5 | 1,002 m, 92 points | 1,023 m, FPAK, regulations of the 2026 Portuguese championship at Baltar | -2.1% | clockwise: FPAK; painted start grid, against the node order |
+| [Kartódromo de Castelo Branco](https://navesz.github.io/openkartline/#track=castelo-branco) | 1011069080, version 5 | 1,192 m, 109 points | 1,207 m, FPAK, regulations of the 2026 Portuguese championship at Castelo Branco | -1.2% | clockwise: FPAK; painted start grid |
+| [Kartódromo de Coloane, Macau](https://navesz.github.io/openkartline/#track=macau) | 108771044, version 8 | 1,207 m, 111 points | 1,203 m, FIA Karting, homologated circuits, 3 February 2026 | +0.4% | clockwise: IAME Motorsport; painted start grid, against the oneway tag |
+| [Kartódromo de Foz do Iguaçu](https://navesz.github.io/openkartline/#track=foz-do-iguacu) | 440507747, version 3 | 773 m, 71 points | 770 m, Portal Kart Motor, kartódromos PR | +0.4% | counterclockwise: oneway tag of the way; painted start grid |
+| [Kartódromo de Limeira](https://navesz.github.io/openkartline/#track=limeira) | 683391769, version 2 | 1,143 m, 105 points | 1,140 m, Portal Kart Motor, kartódromos SP | +0.2% | counterclockwise: painted start grid |
+| [Kartódromo de Tarumã](https://navesz.github.io/openkartline/#track=taruma) | 260695371, version 3 | 992 m, 91 points | 1,030 m, Portal Kart Motor, kartódromos RS | -3.6% | counterclockwise: painted start grid |
+| [Kartódromo Internacional de Volta Redonda](https://navesz.github.io/openkartline/#track=volta-redonda) | 712502411, version 3 | 830 m, 76 points | 1,250 m, Correio da Manhã, May 2024 | -33.6% | clockwise: oneway tag of the way |
+| [Larkhall Circuit](https://navesz.github.io/openkartline/#track=larkhall) | 105025364, version 4 | 1,099 m, 120 points | 1,125 m, FIA Karting, homologated circuits, 3 February 2026 | -2.3% | clockwise: oneway tag of the way; painted start grid |
+| [Le Mans Karting International](https://navesz.github.io/openkartline/#track=le-mans) | 482284812, version 7 | 1,374 m, 120 points | 1,384 m, FIA Karting, homologated circuits, 3 February 2026 | -0.7% | counterclockwise: IAME Motorsport; oneway tag of the way |
+| [Leopard Circuit, Viterbo](https://navesz.github.io/openkartline/#track=viterbo) | 312407347, version 4 | 1,281 m, 118 points | 1,294 m, FIA Karting, homologated circuits, 3 February 2026 | -1.0% | clockwise: IAME Motorsport; oneway tag of the way |
+| [MotorLand Aragón, Alcañiz](https://navesz.github.io/openkartline/#track=motorland-aragon) | 193752634, version 6 | 1,635 m, 120 points | 1,671 m, FIA Karting, homologated circuits, 3 February 2026 | -2.2% | clockwise: IAME Motorsport; oneway tag of the way |
+| [New Castle Motorsports Park](https://navesz.github.io/openkartline/#track=new-castle) | 323567529, version 5 | 1,601 m, 120 points | 1,609 m, IAME Motorsport, tracks | -0.5% | counterclockwise: USPKS, for the 2024 Indiana Grand Prix; oneway tag of the way |
+| [ProKart Raceland, Wackersdorf](https://navesz.github.io/openkartline/#track=wackersdorf) | 156019609, version 7 | 1,184 m, 109 points | 1,190 m, FIA Karting, homologated circuits, 3 February 2026 | -0.5% | clockwise: IAME Motorsport |
+| [Racing Kart JPR, Ostricourt](https://navesz.github.io/openkartline/#track=ostricourt) | 966795288, version 3 | 1,417 m, 120 points | 1,450 m, FIA Karting, homologated circuits, 15 June 2021 | -2.3% | clockwise: IAME Motorsport; painted start grid |
+| [Rødby Karting Ring](https://navesz.github.io/openkartline/#track=rodby) | 648755394, version 3 | 1,230 m, 113 points | 1,245 m, FIA Karting, homologated circuits, 3 February 2026 | -1.2% | clockwise: oneway tag of the way; painted start grid |
+| [Shenington Kart Circuit](https://navesz.github.io/openkartline/#track=shenington) | 96878929, version 6 | 1,203 m, 110 points | 1,211 m, Shenington Kart Racing Club, extended circuit | -0.6% | clockwise: IAME Motorsport; oneway tag of the way |
+| [Slovak Karting Center, Orechová Potôň](https://navesz.github.io/openkartline/#track=slovak-karting) | 955299141, version 5 | 1,160 m, 107 points | 1,172 m, FIA Karting, homologated circuits, 3 February 2026 | -1.1% | counterclockwise: oneway tag of the way; painted start grid |
+| [South Garda Karting, Lonato](https://navesz.github.io/openkartline/#track=lonato) | 75490872, version 6 | 1,175 m, 108 points | 1,200 m, FIA Karting, homologated circuits, 3 February 2026 | -2.1% | clockwise: IAME Motorsport |
+| [SpeedSportz Racing Park, New Caney](https://navesz.github.io/openkartline/#track=speedsportz) | 782311115, version 3 | 1,224 m, 112 points | 1,287 m, IAME Motorsport, tracks | -4.9% | clockwise: IAME Motorsport; oneway tag of the way |
+
+The addresses of the published lengths, and the day each way was read, are in
+[`sources.json`](sources.json). `tests/python/test_example_tracks.py` works out
+every line of this table from that file and the circuits, and fails when one of
+them is out of date.
+
+**Volta Redonda** is the one outside 5%. The venue has several layouts and gives one length. This is the short one: it leaves out the extension at the eastern end, which is mapped as separate open ways. All the asphalt mapped there adds up to 1,165 m.
+
+### How each one was checked
+
+- The way is a closed ring that follows the driving surface, not the fence, and
+  never crosses itself.
+- Its length is within 5% of a figure published by a federation, a promoter, the
+  venue or the press. Where it is not, the reason is given above.
+- It was laid over aerial pictures, and follows the asphalt. Nothing was traced
+  from them. Adria is the exception: the picture at hand has a cloud over it.
+- Karts wait behind the start line, so a painted grid shows which way a circuit
+  is driven. That corrected Baltar, Campillos and Aunay-les-Bois, whose nodes
+  were drawn the other way round, and Macau, whose `oneway` tag points against
+  the grid.
+- Both engines solve it with the default and the senior kart, and agree on the
+  lap time.
+
+### What is estimated
+
+- **Width.** 8 m for every circuit, because OpenStreetMap does not say. Several
+  are wider in places: the federation gives 9 to 10 m for Castelo Branco, and
+  the same source gives 8 m for Baltar.
+- **Where a lap starts.** The first point is the first node of the way, not the
+  start line painted on the track, and the distances in the braking table count
+  from it. The app says so under the table.
+- **The `kart` block** in each file is a placeholder copied from the synthetic
+  example, not the machinery that races at that venue.
+
+They are the mapped line of a driving surface, resampled to a point every 11 m
+or so. They are not a survey, not a homologation drawing, and not accurate
+enough for a predicted lap time to be compared with a published record without
+stating the geometric error first.
 
 ### Coordinate frame
 
@@ -43,73 +111,39 @@ Over a few hundred metres this stays well under a metre of distortion, which is
 inside the accuracy the source geometry itself offers. The closing node is
 dropped and the way is resampled to roughly even arc-length spacing.
 
-### `volta-redonda.okl.json`
+These files hold public infrastructure geometry only. No telemetry, imagery, or
+personal data.
 
-| Field | Value |
-|---|---|
-| Source | OSM [way/712502411](https://www.openstreetmap.org/way/712502411), version 3 |
-| Extracted | 2026-08-10 via the Overpass API |
-| Source tags | `name=Kartódromo Internacional de Volta Redonda`, `highway=raceway`, `sport=motor` |
-| Local origin | lat -22.502212, lon -44.083959 |
-| Centerline length | 830 m over 76 points |
-| Travel direction | Derived from OSM node order. **Not verified** against the venue's actual racing direction. |
-| Track width | 8.0 m — **estimate**, not sourced. OSM does not tag this circuit's width. |
-| Privacy | Public infrastructure geometry only. No telemetry, imagery, or personal data. |
+### Adding a circuit
 
-The site perimeter is mapped separately as way/273890414 (`sport=karting`); this
-file uses the raceway way, which is the driving surface.
+1. Find the way in OpenStreetMap. It has to be closed, and `highway=raceway`
+   with `sport=karting` is the usual sign of the surface rather than the site.
+2. Run the importer, which records the way it read:
 
-### `adria-karting-raceway.okl.json`
+   ```bash
+   python scripts/import_osm_kart_track.py --way-id 482284812 \
+     --name "Le Mans Karting International" \
+     --output examples/tracks/le-mans.okl.json
+   ```
 
-| Field | Value |
-|---|---|
-| Source | OSM [way/798432703](https://www.openstreetmap.org/way/798432703), version 1 |
-| Extracted | 2026-08-10 via the Overpass API |
-| Source tags | `name=Adria Karting Raceway`, `highway=raceway`, `sport=karting` |
-| Centerline length | 1259 m over 115 points |
-| Travel direction | Derived from OSM node order. **Not verified** against the venue's actual racing direction. |
-| Track width | 8.0 m — **estimate**, not sourced. |
-| Privacy | Public infrastructure geometry only. No telemetry, imagery, or personal data. |
-
-### `castelo-branco.okl.json`
-
-| Field | Value |
-|---|---|
-| Source | OSM [way/1011069080](https://www.openstreetmap.org/way/1011069080), version 5 |
-| Extracted | 2026-08-10 via the Overpass API |
-| Source tags | `name=Kartódromo de Castelo Branco`, `highway=raceway`, `sport=karting`, `surface=asphalt` |
-| Local origin | lat 39.860198, lon -7.458922 |
-| Centerline length | 1192 m over 109 points |
-| Travel direction | Derived from OSM node order. **Not verified** against the venue's actual racing direction. |
-| Track width | 8.0 m — **estimate**, not sourced. |
-| Privacy | Public infrastructure geometry only. No telemetry, imagery, or personal data. |
-
-### `baltar.okl.json`
-
-| Field | Value |
-|---|---|
-| Source | OSM [way/157249315](https://www.openstreetmap.org/way/157249315), version 5 |
-| Extracted | 2026-08-10 via the Overpass API |
-| Source tags | `name=Pista do Kartódromo de Baltar`, `highway=raceway`, `sport=karting`, `surface=asphalt` |
-| Local origin | lat 41.187001, lon -8.395940 |
-| Centerline length | 1002 m over 92 points |
-| Travel direction | Derived from OSM node order. **Not verified** against the venue's actual racing direction. |
-| Track width | 8.0 m — **estimate**, not sourced. |
-| Privacy | Public infrastructure geometry only. No telemetry, imagery, or personal data. |
+   For several at once, save one Overpass answer with all of them and pass it
+   with `--from-file`. The public servers are shared. A very tight hairpin may
+   need more points than the importer picks: `--points 120` at Larkhall.
+3. Add its source to `sources.json`, its name and country to
+   `apps/web/src/domain/circuits.ts`, and its line to the table above. The Python
+   test prints the line.
 
 ### Circuits deliberately not imported
 
-Kartódromo Internacional Ayrton Senna is mapped as `leisure=sports_centre` — the
-site boundary, not the driving surface — and its kart circuit exists only as
-loose open ways interleaved with the neighbouring car circuit's segments.
-Stitching those into a closed loop would be guesswork, so it was left out.
-Prefer a way tagged `highway=raceway` with `sport=karting`: a facility polygon
-traces the fence, not the racing line.
-
-### What these files are not
-
-They are the mapped edge of a driving surface, resampled. They are not a survey,
-not a homologation drawing, and not accurate enough for a predicted lap time to
-be compared with a published record without stating the geometric error first.
-The `kart` block in each file is a placeholder copied from the synthetic
-example, not the machinery that races at that venue.
+- **Zuera** (way 490212650) and **Kristianstad** (way 87888593) cross over
+  themselves, and a track here is a flat ring.
+- **Kerpen, Mariembourg, PF International, Portimão, Franciacorta, La Conca,
+  Interlagos** and **Granja Viana** did not turn up on 2026-12-24 as a closed way
+  tagged for karting. Joining open pieces would be guesswork.
+- **Ampfing** (way 110580562): the sources disagree about which way it is driven.
+- **Las Perdices** (way 947555423) has several layouts, and the way could not be
+  matched to one of the published lengths.
+- **Caraguatatuba** (way 398857874), **RBC Racing** (way 220879585), **Londrina**
+  (way 353073199), **Guaratinguetá** (way 236374832), **Joinville** (way
+  257802316), **Trackhouse Motorplex** (way 646448325) and **Mosport** (way
+  366375913) differ from the published length by more than 5%.

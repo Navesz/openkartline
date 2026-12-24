@@ -1,3 +1,4 @@
+import { CIRCUITS, circuitSlug } from '../domain/circuits'
 import { LocalisedError } from '../domain/localisedError'
 import {
   clonePoints,
@@ -51,14 +52,34 @@ const DETAIL_NAMES = ['name', 'turns', 'width', 'credit']
 
 const corrupt = () => new LocalisedError({ key: 'share.linkDamaged' })
 
-/** `voltaRedonda` as it reads in an address. The Aurora circuit's key is not its name. */
-const linkName = (key: string) =>
-  key === 'technical' ? 'aurora' : key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+/** The name a preset goes by in an address. The Aurora circuit's key is not its name. */
+const linkName = (key: string) => (key === 'technical' ? 'aurora' : circuitSlug(key))
 
-function keyNamed(presets: Record<string, unknown>, name: string): string {
-  const key = Object.keys(presets).find((candidate) => linkName(candidate) === name.toLowerCase())
+const findKey = (keys: string[], name: string) =>
+  keys.find((candidate) => linkName(candidate) === name.toLowerCase())
+
+function keyNamed(keys: string[], name: string): string {
+  const key = findKey(keys, name)
   if (key === undefined) throw new LocalisedError({ key: 'share.linkUnknownName' })
   return key
+}
+
+/** The circuit a link names, or why there is none to open. */
+function circuitNamed(name: string | null): TrackInput {
+  if (name === null) return PRESETS[DEFAULT_TRACK_KEY]
+  const key = keyNamed([...Object.keys(PRESETS), ...Object.keys(CIRCUITS)], name)
+  if (!(key in PRESETS)) throw new LocalisedError({ key: 'share.circuitNotFetched' })
+  return PRESETS[key]
+}
+
+/**
+ * Whether a fragment names a circuit whose shape has not been fetched yet.
+ * Whoever reads it has to wait for `loadCircuits` first.
+ */
+export function namesUnfetchedCircuit(fragment: string): boolean {
+  const name = new URLSearchParams(fragment.replace(/^#/, '').slice(0, MAX_FRAGMENT_CHARS)).get('track')
+  const key = name === null ? undefined : findKey(Object.keys(CIRCUITS), name)
+  return key !== undefined && !(key in PRESETS)
 }
 
 /** Base64's digits, in the order and with the two substitutes that addresses allow. */
@@ -164,9 +185,9 @@ function checkOf(params: URLSearchParams): string {
 }
 
 /** The shipped circuit a track has the shape of, whatever else was changed about it. */
-function presetShapedLike(track: TrackInput): string | null {
-  const same = Object.keys(PRESETS).find((key) => {
-    const { centerline } = PRESETS[key]
+function presetShapedLike(track: TrackInput, presets: Record<string, TrackInput>): string | null {
+  const same = Object.keys(presets).find((key) => {
+    const { centerline } = presets[key]
     return (
       centerline.length === track.centerline.length &&
       centerline.every(
@@ -178,10 +199,10 @@ function presetShapedLike(track: TrackInput): string | null {
 }
 
 /** The fragment for a lap, without the `#`. */
-export function lapFragment({ track, kart, safetyMarginM }: SharedLap): string {
+export function lapFragment({ track, kart, safetyMarginM }: SharedLap, presets = PRESETS): string {
   const params = new URLSearchParams()
-  const shape = presetShapedLike(track)
-  const drawn = shape === null ? null : PRESETS[shape]
+  const shape = presetShapedLike(track, presets)
+  const drawn = shape === null ? null : presets[shape]
   if (shape === null) {
     const plain = track.centerline.every(isToTheCentimetre)
     params.set(plain ? 'line' : 'points', (plain ? encodeSteps : encodeExact)(track.centerline))
@@ -222,8 +243,7 @@ export function readLapFragment(fragment: string): SharedLap | null {
   const exact = params.get('points')
   let drawn: TrackInput
   if (steps === null && exact === null) {
-    const name = params.get('track')
-    const preset = PRESETS[name === null ? DEFAULT_TRACK_KEY : keyNamed(PRESETS, name)]
+    const preset = circuitNamed(params.get('track'))
     drawn = { ...preset, centerline: clonePoints(preset.centerline) }
   } else {
     if (params.get('check') !== checkOf(params)) throw corrupt()
@@ -250,7 +270,9 @@ export function readLapFragment(fragment: string): SharedLap | null {
   }
   const kartName = params.get('kart')
   const kart =
-    kartName === null ? { ...DEFAULT_KART } : toKartInput(KART_PRESETS[keyNamed(KART_PRESETS, kartName)])
+    kartName === null
+      ? { ...DEFAULT_KART }
+      : toKartInput(KART_PRESETS[keyNamed(Object.keys(KART_PRESETS), kartName)])
   for (const [name, field] of Object.entries(KART_FIELDS)) kart[field] = number(name, kart[field])
 
   const settings = { safetyMarginM: number('margin', DEFAULT_MARGIN_M), sampleCount: stationCountFor(track) }
@@ -264,8 +286,8 @@ export function readLapFragment(fragment: string): SharedLap | null {
  * because an address ends up in the browser's history unasked. Empty for the
  * lap the app opens on, and for one those names do not describe.
  */
-export function addressFragment(lap: SharedLap): string {
-  const fragment = lapFragment(lap)
+export function addressFragment(lap: SharedLap, presets = PRESETS): string {
+  const fragment = lapFragment(lap, presets)
   const names = [...new URLSearchParams(fragment).keys()]
   if (names.some((name) => name !== 'track' && name !== 'kart')) return ''
   return fragment === `track=${linkName(DEFAULT_TRACK_KEY)}` ? '' : fragment

@@ -2,6 +2,7 @@ import type { LapCorner } from '../domain/corners'
 import type { KartInput, SimulationResult, TrackInput } from '../domain/types'
 import type { FormatNumber, Translate } from '../i18n/context'
 import { formatLapTime } from '../i18n/formatNumber'
+import type { MessageKey } from '../i18n/messages'
 
 /** Where the summary says it came from, so whoever receives it can make their own. */
 const APP_URL = 'https://navesz.github.io/openkartline/'
@@ -44,11 +45,15 @@ export function lapSummary(
     '',
     ...(rows.length ? rows : [t('results.noCorners')]),
     '',
-    t('results.tableNote'),
+    t(distanceNote(track)),
     t('results.copyWarning', { url: APP_URL }),
     ...(track.attribution ? [track.attribution] : []),
   ].join('\n')
 }
+
+/** Where the distances in the table count from. */
+export const distanceNote = (track: TrackInput): MessageKey =>
+  track.attribution ? 'results.tableNoteMapped' : 'results.tableNote'
 
 /** The kart a lap was solved for, in one line. */
 export function kartLine(kart: KartInput, t: Translate, n: FormatNumber): string {

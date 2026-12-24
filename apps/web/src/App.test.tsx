@@ -312,17 +312,19 @@ describe('every change of circuit shows a solved lap', () => {
       .map(({ position }) => `${position.x.toFixed(2)} ${position.y.toFixed(2)}`)
       .join(' L ')} Z`
 
-  it('for all seven presets, with no commit that draws one line over another road', async () => {
+  it('from one to the next, with no commit that draws one line over another road', async () => {
     const user = userEvent.setup()
     const { painted, container } = watchPaint()
+    // Short and long, either way round, and made up. That every circuit solves is
+    // in `circuits.test.ts`; this is about what is on screen between two of them.
+    const keys = ['voltaRedonda', 'adria', 'casteloBranco', 'baltar', 'technical', 'oval', 'hairpin']
     // One road may only ever carry one line, and the lap time that goes with it.
     const expected = new Map(
-      Object.values(PRESETS).map((track) => {
-        const result = solvedHere(track)
+      [...keys, DEFAULT_TRACK_KEY].map((key) => {
+        const result = solvedHere(PRESETS[key])
         return [pathOfLine(result), clock(result.lapTimeS)]
       }),
     )
-    const keys = Object.keys(PRESETS).filter((key) => key !== DEFAULT_TRACK_KEY)
     for (const key of [...keys, DEFAULT_TRACK_KEY]) {
       await user.selectOptions(screen.getByLabelText('Circuit'), key)
       // Synchronously, with no button and nothing to wait for.
@@ -336,7 +338,7 @@ describe('every change of circuit shows a solved lap', () => {
       expect(expected.get(frame.line!)).toBe(frame.lap)
       roads.set(frame.road, (roads.get(frame.road) ?? new Set()).add(frame.line!))
     }
-    expect(roads.size).toBe(Object.keys(PRESETS).length)
+    expect(roads.size).toBe(keys.length + 1)
     expect([...roads.values()].every((lines) => lines.size === 1)).toBe(true)
   }, 60_000)
 
@@ -1441,16 +1443,14 @@ describe('the address of the page', () => {
     const button = screen.getByRole('button', { name: 'Copy link' })
     fireEvent.click(button)
     await vi.waitFor(() =>
-      expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/#track=volta-redonda`),
+      expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/#track=le-mans`),
     )
     const weight = screen.getByLabelText(/driver weight/i)
     await user.clear(weight)
     await user.type(weight, '81.5')
     fireEvent.click(button)
     await vi.waitFor(() =>
-      expect(writeText).toHaveBeenLastCalledWith(
-        `${window.location.origin}/#track=volta-redonda&driver=81.5`,
-      ),
+      expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/#track=le-mans&driver=81.5`),
     )
     await user.clear(weight)
     await user.type(weight, '900')

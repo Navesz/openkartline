@@ -68,7 +68,7 @@ A circuit from the app's list goes by name, and can be typed by hand:
 
 ```text
 https://navesz.github.io/openkartline/#track=adria&kart=senior
-https://navesz.github.io/openkartline/#track=volta-redonda&driver=82
+https://navesz.github.io/openkartline/#track=le-mans&driver=82
 ```
 
 Any other track carries its points:
@@ -79,7 +79,7 @@ https://navesz.github.io/openkartline/#line=5_CA…&name=Our+track&turns=ccw&wid
 
 | Name | Value | When it is left out |
 | --- | --- | --- |
-| `track` | `volta-redonda`, `adria`, `castelo-branco`, `baltar`, `aurora`, `oval` or `hairpin` | `volta-redonda`, unless there are points |
+| `track` | The name of a file in [examples/tracks](../examples/tracks/README.md) without its extension, such as `genk` or `volta-redonda`; or `aurora`, `oval` or `hairpin` | `le-mans`, unless there are points |
 | `line` | The points in centimetres. Each coordinate is the step from the point before, as a base64 variable-length quantity like the ones in source maps, with `-` and `_` for the last two digits | The track goes by name, or in `points` |
 | `points` | The points as little-endian 64-bit floats, x then y, in base64 with the same two digits. For tracks that have finer decimals than a centimetre, so that the lap time comes out the same | The track goes by name, or in `line` |
 | `name`, `turns`, `width`, `credit` | Track name, `cw` or `ccw`, metres, licence credit | What the named circuit has |
@@ -93,6 +93,7 @@ What the reader promises:
 - The values go through the `.okl.json` reader, so a link is held to the same limits as a project file. A link has no photo, date, or time.
 - A link with points and a missing or wrong `check` is refused. A messenger that cuts an address short would otherwise deliver another track.
 - More than 16,384 characters are refused before anything is decoded. The app writes about 700 for a lap of 120 points.
+- A circuit whose shape cannot be fetched is not opened, and the app says to try the link again. The shapes come in one file, a moment after the app.
 - Names it does not know are ignored, as long as one of its own is there. A fragment with none of them is not a lap link.
 - A name stands for the circuit or class as the app has it on the day the link is opened. If its shape is corrected later, the lap follows.
 
