@@ -46,6 +46,8 @@ The shapes are from OpenStreetMap, © its contributors, under the ODbL. [Where e
 
 - It treats the kart as a single point with limits on power, braking and grip (a quasi-steady point-mass model), on a flat, dry track with uniform grip.
 - The racing line is a smooth baseline, not the fastest line. The solver looks for the line that bends least, and that one stays wide where a driver would clip the apex.
+- Every circuit in the list is drawn 8 m wide. That is an estimate, because the map does not say. Set the width if you know it: at Castelo Branco, one metre more takes 1.1 s off the lap.
+- Distances count from the start marked on the app's map. The line painted on the track may be somewhere else.
 - The model has not been validated against real lap times yet. The [validation report](docs/VALIDATION_REPORT.md) records what has been checked so far, and what that does not prove.
 - It is an engineering and learning tool, not a safety system. Check what it says little by little, in a controlled place.
 
@@ -54,7 +56,7 @@ Tell us where it is wrong. If you know a track or a kart better than the model d
 ## Everything in it today
 
 - Edit a closed 2D centerline, add or drag points, pan, zoom, fit, and undo/redo.
-- Import a satellite/photo background and calibrate its scale with two clicks, or import a GPS session (GPX/CSV): it finds the laps, takes one as the centerline, and shows your best time beside the estimate.
+- Import a satellite/photo background and calibrate its scale with two clicks, or import a GPS session (GPX, or a CSV with `lat` and `lon` columns): it finds the laps, draws the track down the middle of them, and shows your best time.
 - Set track width and direction, and describe kart power, mass, top speed, lateral grip, and braking capability.
 - Calculate a deterministic minimum-bending path and cyclic point-mass speed profile.
 - Copy the braking table as text, or print it with the map on one page.

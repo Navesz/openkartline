@@ -18,7 +18,7 @@ Put the lap in the fragment of the address, the part after `#`, which browsers d
 - **Readable pairs, one format.** A listed circuit goes by name, `#track=adria&kart=senior`, short enough to say aloud. Another track differs only in carrying its points instead of a name.
 - **Points exact, not nearly.** Coordinates to the centimetre are written as steps in a base64 variable-length code. Anything finer is written as the 64-bit numbers themselves. Tracks imported from GPS or drawn by hand are kept to the centimetre from the start, so nearly every link takes the short form.
 - **One reader.** Whatever a link says is turned into a project and read by the `.okl.json` reader. There is no second set of limits to keep in step.
-- **A check on links with points.** A shortened address is still a valid one, and would open as a different track.
+- **A check on every link nobody would type.** A shortened address is still a valid one, and would open as another track, or as the same one with another driver. The check covers everything but the names of a circuit and a class, and goes first, so that a link cut short still has it. A link typed by hand needs none.
 - **Names only, unless asked.** The app keeps the address in step with the circuit and class picked from its lists. It never writes there what was typed, drawn or imported, because an address goes into the browser's history. Once the lap on screen is not the one in the address, the address is cleared.
 
 ## Consequences

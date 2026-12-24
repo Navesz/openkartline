@@ -152,6 +152,19 @@ describe('a session of several laps', () => {
     expect(farthestFrom(centre, whereDriven(gpsToTrack(session), session))).toBeLessThan(1.5)
   })
 
+  it('gives an estimate that is quicker than the driver by as much as the app says', () => {
+    // A driver at exactly the pace the app gives this kart here. What is left is
+    // the import: the path driven is not the middle of the track. 7 s is what
+    // the note beside the driven lap says, and 336 sessions came to 6.8.
+    for (const key of ['speedsportz', 'leMans', 'newCastle', 'campillos', 'voltaRedonda'])
+      for (const hz of [1, 10]) {
+        const { points, lapTimeS } = drivenSession(PRESETS[key], { laps: 5, hz, seed: 2 })
+        const quicker = lapTimeS - solve(gpsToTrack(points)).lapTimeS
+        expect(quicker, `${key} at ${hz} Hz`).toBeGreaterThan(-0.5)
+        expect(quicker, `${key} at ${hz} Hz`).toBeLessThan(7)
+      }
+  })
+
   it('is not cut at a hole in the recording', () => {
     // A lap up to a pause on the only straight, and another one after it. Cut
     // in the pause, where the road is straightest, each of them would have a

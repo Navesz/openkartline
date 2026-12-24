@@ -31,11 +31,12 @@ export interface PlannedLine {
  * finished line to keep the margin the user asked for.
  *
  * The solver holds a line's centre inside a smoothed corridor, at its stations.
- * Measured on the finished line, that lets the kart 8 to 22 cm closer to the
- * drawn edge than the margin says on six of the seven shipped circuits. The
- * solver itself is shared with the Python engine and stays as it is (ADR 0005),
- * so the correction is made to what it is asked: measure the gap, add the
- * shortfall to the margin, solve again. Two solves are usually enough.
+ * Measured on the finished line, that lets the kart closer to the drawn edge
+ * than the margin says on 30 of the 31 circuits listed on 2026-12-24, by 7 to
+ * 76 cm. The solver itself is shared with the Python engine and stays as it is
+ * (ADR 0005), so the correction is made to what it is asked: measure the gap,
+ * add the shortfall to the margin, solve again. Two solves were enough for 25 of
+ * them, and four for all.
  *
  * The line does not depend on the kart, only on the track and the margin, so
  * the last one is kept: typing a new power re-solves the speeds alone.

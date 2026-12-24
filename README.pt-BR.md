@@ -48,6 +48,8 @@ Os traçados são do OpenStreetMap, © seus colaboradores, sob a ODbL. [De onde 
 
 - Ele trata o kart como um único ponto com limites de potência, frenagem e aderência (um modelo point-mass quase estacionário), numa pista plana e seca, com aderência uniforme.
 - A linha de corrida é uma linha-base suave, não a mais rápida. O solver procura a que menos se curva, e essa fica aberta onde um piloto encostaria no ápice.
+- Todo circuito da lista é desenhado com 8 m de largura. É uma estimativa, porque o mapa não diz. Ajuste a largura se você souber: em Castelo Branco, um metro a mais tira 1,1 s da volta.
+- As distâncias contam da largada marcada no mapa do app. A linha pintada na pista pode estar em outro lugar.
 - O modelo ainda não foi validado contra tempos de volta reais. O [relatório de validação](docs/VALIDATION_REPORT.md) registra o que já foi verificado e o que isso não prova.
 - É uma ferramenta de engenharia e aprendizado, não um sistema de segurança. Confira o que ele diz aos poucos, em um lugar controlado.
 
@@ -56,7 +58,7 @@ Diga onde ele erra. Se você conhece uma pista ou um kart melhor do que o modelo
 ## Tudo o que há nele hoje
 
 - Editar uma linha central 2D fechada, adicionar ou arrastar pontos, mover, ampliar, enquadrar e desfazer/refazer.
-- Importar uma imagem de satélite/foto e calibrar a escala com dois cliques, ou importar uma sessão de GPS (GPX/CSV): ele encontra as voltas, usa uma como linha central e mostra seu melhor tempo ao lado da estimativa.
+- Importar uma imagem de satélite/foto e calibrar a escala com dois cliques, ou importar uma sessão de GPS (GPX, ou um CSV com colunas `lat` e `lon`): ele encontra as voltas, desenha a pista pelo meio delas e mostra seu melhor tempo.
 - Definir largura e sentido da pista, e informar potência, massa, velocidade máxima, aderência lateral e capacidade de frenagem.
 - Calcular uma linha determinística de mínima flexão e um perfil cíclico de velocidade point-mass.
 - Copiar a tabela de frenagem como texto, ou imprimir com o mapa em uma página.

@@ -74,7 +74,7 @@ https://navesz.github.io/openkartline/#track=le-mans&driver=82
 Any other track carries its points:
 
 ```text
-https://navesz.github.io/openkartline/#line=5_CA…&name=Our+track&turns=ccw&width=8&driver=81.5&check=1k2j3h
+https://navesz.github.io/openkartline/#check=1k2j3h&line=5_CA…&name=Our+track&turns=ccw&width=8&driver=81.5
 ```
 
 | Name | Value | When it is left out |
@@ -82,16 +82,17 @@ https://navesz.github.io/openkartline/#line=5_CA…&name=Our+track&turns=ccw&wid
 | `track` | The name of a file in [examples/tracks](../examples/tracks/README.md) without its extension, such as `genk` or `volta-redonda`; or `aurora`, `oval` or `hairpin` | `le-mans`, unless there are points |
 | `line` | The points in centimetres. Each coordinate is the step from the point before, as a base64 variable-length quantity like the ones in source maps, with `-` and `_` for the last two digits | The track goes by name, or in `points` |
 | `points` | The points as little-endian 64-bit floats, x then y, in base64 with the same two digits. For tracks that have finer decimals than a centimetre, so that the lap time comes out the same | The track goes by name, or in `line` |
-| `name`, `turns`, `width`, `credit` | Track name, `cw` or `ccw`, metres, licence credit | What the named circuit has |
+| `name`, `turns`, `width` | Track name, `cw` or `ccw`, metres | What the named circuit has |
+| `credit` | Licence credit. Ignored on a circuit that comes with one | There is none, or the named circuit has its own |
 | `kart` | `rental-indoor`, `rental-outdoor`, `cadete`, `junior`, `senior`, `shifter` or `superkart` | The app's own default kart |
 | `power`, `chassis`, `driver`, `top`, `grip`, `brake` | hp, kg, kg, km/h, friction coefficient, m/s² | What the class has, or the default kart |
 | `margin` | Metres between the kart and the edge | 0.15 |
-| `check` | FNV-1a, 32 bits, base 36, over every other pair above as `name=value;` in the order they come | Only `line` and `points` need it |
+| `check` | FNV-1a, 32 bits, base 36, over every other pair above as `name=value;` in the order they come. The app writes it first | The link has only `track` and `kart`, or somebody typed it. `line` and `points` need it |
 
 What the reader promises:
 
 - The values go through the `.okl.json` reader, so a link is held to the same limits as a project file. A link has no photo, date, or time.
-- A link with points and a missing or wrong `check` is refused. A messenger that cuts an address short would otherwise deliver another track.
+- A link with a wrong `check` is refused, and so is one with points and no `check`. A messenger that cuts an address short would otherwise deliver another track, or the same one with other figures.
 - More than 16,384 characters are refused before anything is decoded. The app writes about 700 for a lap of 120 points.
 - A circuit whose shape cannot be fetched is not opened, and the app says to try the link again. The shapes come in one file, a moment after the app.
 - Names it does not know are ignored, as long as one of its own is there. A fragment with none of them is not a lap link.
@@ -130,10 +131,20 @@ Engine fields use SI units and include unit suffixes such as `_m`, `_mps`, `_kg`
 
 ## GPS files
 
-The web app reads track points from GPX (`<trkpt>`, with its `<time>` when there is one) and from CSV rows of `lat,lon`. The file is only read: what is kept is one lap of it, as a centerline in local metres, to the centimetre.
+The web app reads track points from GPX (`<trkpt>`, with its `<time>` when there is one) and from CSV. The file is only read: what is kept is one centerline in local metres, to the centimetre.
 
-- **A whole session** is cut into laps at a line across a straight, wherever the trace repeats itself (`apps/web/src/domain/sessionLaps.ts`). The lap of middling length gives the shape, drawn with a point every 10 m. The best lap is timed line to line by the file's own clock.
+A CSV needs a line of column names within its first 60 lines, with `lat` and `lon` (or `latitude` and `longitude`) among them, in any order. A column called `time`, `timestamp` or `elapsed time` times the laps: seconds, milliseconds when its name says `ms`, a clock such as `14:03:21.5`, or whole dates. Commas, semicolons and tabs separate; a decimal comma is read as one; units in brackets, a line of units and rows without a position are passed over. Without names, the first two columns have to be latitude and longitude.
+
+- **A whole session** is cut into laps at a line across a straight, wherever the trace repeats itself (`apps/web/src/domain/sessionLaps.ts`). The jitter of a fast logger is taken out first. The track goes down the middle of the laps, leaving out any that took 20% longer than the best, with a point every 10 m. The best lap is timed line to line by the file's own clock. Where the app cuts is not where the start line is painted, and the braking table says so.
 - **A single lap cut by hand** is taken whole and reduced to the fewest points within 1.5 m of the trace.
-- **A file with no lap in it** is refused with the reason: too short, never closes, never goes round, too long with no repeat, or several laps that could not be told apart.
+- **A file with no lap in it** is refused with the reason: too short, never closes, never goes round, too long with no repeat, several laps that could not be told apart, or laps whose path crosses over itself.
 
-The path driven stands in for the middle of the track, which it is not: a driver uses the width. `sessionLaps.test.ts` measures the import on simulated sessions, not on real ones. In 384 of those, the best lap read between 0.31 s faster and 0.16 s slower than it was, and half the time at least 0.08 s faster: the quickest of several measurements is more often one that erred on the quick side. Public fixtures may contain only synthetic or explicitly licensed data. Speed, heart rate and other channels are ignored, and a telemetry format that keeps them is future work.
+The path driven stands in for the middle of the track, which it is not: a driver uses the width, so the track comes out with corners more open than they are. All that is known about the size of that comes from simulated sessions, five laps from pits to pits on the 28 listed circuits, at 1, 5, 10 and 25 points a second, three times each, with half a metre of error on every point:
+
+| 336 simulated sessions | least | middle | most |
+| --- | ---: | ---: | ---: |
+| How much quicker the estimate is than a driver who keeps the estimate's own pace | -0.1 s | 3.2 s | 6.8 s |
+| Best lap, against the true one | -0.18 s | -0.06 s | 0.00 s |
+| Length of the track, against the true one | -3.0% | -0.6% | -0.1% |
+
+That is why the app shows the driven lap and the estimate without a verdict on the difference. No real session has been measured. Public fixtures may contain only synthetic or explicitly licensed data. Speed, heart rate and other channels are ignored, and a telemetry format that keeps them is future work.
