@@ -6,6 +6,7 @@ import { playback } from './messages/playback'
 import { presets } from './messages/presets'
 import { project } from './messages/project'
 import { results } from './messages/results'
+import { share } from './messages/share'
 import { validation } from './messages/validation'
 
 // Split per screen area so the tables stay reviewable; the keys are namespaced
@@ -19,6 +20,7 @@ export const MESSAGES = {
   ...presets,
   ...project,
   ...results,
+  ...share,
   ...validation,
 }
 
