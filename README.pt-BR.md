@@ -1,6 +1,6 @@
 # OpenKartLine
 
-**Escolha a pista e o kart e veja onde frear.** Você recebe a linha de corrida, um ponto de frenagem para cada curva e o tempo de volta estimado. Roda no navegador, de graça e sem conta.
+**Escolha a pista e o kart e veja onde frear.** Você recebe a linha de corrida, uma tabela de onde frear e o tempo de volta estimado. Roda no navegador, de graça e sem conta.
 
 **[Abrir o app](https://navesz.github.io/openkartline/)** · [Read in English](README.md)
 

@@ -1,6 +1,6 @@
 # OpenKartLine
 
-**Pick a kart track and a kart, and see where to brake.** You get the racing line, a braking point for every corner, and an estimated lap time. It runs in your browser, free, with no account.
+**Pick a kart track and a kart, and see where to brake.** You get the racing line, a table of where to brake, and an estimated lap time. It runs in your browser, free, with no account.
 
 **[Open the app](https://navesz.github.io/openkartline/)** · [Leia em português](README.pt-BR.md)
 
