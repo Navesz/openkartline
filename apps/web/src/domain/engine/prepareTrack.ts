@@ -111,7 +111,7 @@ function linearResampleClosed(points: Point[], sampleCount: number): Point[] {
  * plus the Sherman–Morrison correction for the corner entries. The matrix is
  * strictly diagonally dominant, so the direct solve is stable.
  */
-function splineSecondDerivatives(values: number[]): number[] {
+export function splineSecondDerivatives(values: number[]): number[] {
   const count = values.length
   const rhs = values.map((value, index) => {
     const previous = values[(index - 1 + count) % count]
@@ -155,7 +155,7 @@ function splineSecondDerivatives(values: number[]): number[] {
 }
 
 /** Evaluate the C2 periodic interpolating cubic spline for equal-spaced controls. */
-function periodicCubicSpline(points: Point[], sampleCount: number): Point[] {
+export function periodicCubicSpline(points: Point[], sampleCount: number): Point[] {
   const count = points.length
   const secondX = splineSecondDerivatives(points.map((point) => point.x))
   const secondY = splineSecondDerivatives(points.map((point) => point.y))

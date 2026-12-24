@@ -1,4 +1,4 @@
-import { edgeGapM } from './edgeGap'
+import { edgeGapM, GAP_TOLERANCE_M, keepsMargin } from './edgeGap'
 import { minimumBendingPath, type BendingDiagnostics } from './engine/minimumBending'
 import { prepareTrackGeometry, type PreparedTrack } from './engine/prepareTrack'
 import { KART_HALF_WIDTH_M } from './kartModel'
@@ -8,8 +8,6 @@ import type { Point, ResultNote, SimulationSettings, TrackInput } from './types'
 /** Default iterations of the minimum-bending optimizer, matching the engine schema. */
 const DEFAULT_PATH_SMOOTHING_ITERATIONS = 20
 
-/** Shortfall that still rounds to the margin on screen, in metres. */
-const GAP_TOLERANCE_M = 0.005
 /** Asked for on top of a shortfall, so the next attempt lands past the margin rather than on it. */
 const GAP_OVERSHOOT_M = 0.01
 /** The solver needs a corridor left between the two margins; the engine refuses a lap without one. */
@@ -80,8 +78,8 @@ function solveRacingLine(track: TrackInput, settings: SimulationSettings): Plann
   let best = solve(wantedMarginM)
   let latest = best
   for (let attempt = 1; attempt < MAX_LINE_ATTEMPTS && latest.gapM !== null; attempt += 1) {
+    if (keepsMargin(latest.gapM, settings.safetyMarginM)) return latest
     const shortfallM = settings.safetyMarginM - latest.gapM
-    if (shortfallM <= GAP_TOLERANCE_M) return latest
     const engineMarginM = Math.min(widestMarginM, latest.engineMarginM + shortfallM + GAP_OVERSHOOT_M)
     if (engineMarginM <= latest.engineMarginM) break
     latest = solve(engineMarginM)
