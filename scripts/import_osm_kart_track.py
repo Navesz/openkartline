@@ -34,7 +34,7 @@ from typing import Any
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 EARTH_RADIUS_M = 6378137.0
-USER_AGENT = "openkartline-osm-import/0.1 (+https://openkartline.dev)"
+USER_AGENT = "openkartline-osm-import/0.2 (+https://github.com/Navesz/openkartline)"
 # The 0.2.0 schema allows 4..500 centerline points; examples stay well inside that so the
 # committed geometry keeps corner shape without becoming an unreadable node dump.
 MIN_POINTS = 30
@@ -86,6 +86,21 @@ def fetch_way(way_id: int, url: str, attempts: int, pause_s: float) -> dict[str,
         print(f"attempt {attempt}/{attempts} failed; retrying", file=sys.stderr)
         time.sleep(pause_s)
     raise SystemExit(f"Overpass did not return JSON for way {way_id}: {last_error}")
+
+
+def read_way(path: Path, way_id: int) -> dict[str, Any]:
+    """Take one way out of an Overpass response saved earlier, by itself or among others.
+
+    The public Overpass servers are shared and free. Fetching many circuits is one query
+    for all of their ids, saved once, and this is what then reads each of them.
+    """
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    elements = [
+        element
+        for element in payload.get("elements", [])
+        if element.get("type") == "way" and element.get("id") == way_id
+    ]
+    return {**payload, "elements": elements}
 
 
 def project_equirectangular(geometry: list[dict[str, float]]) -> tuple[list[Point], float, float]:
@@ -171,7 +186,14 @@ def max_deviation(source: list[Point], approximation: list[Point]) -> float:
     )
 
 
-def build_arguments() -> argparse.Namespace:
+def write_json(path: Path, content: Any) -> None:
+    """Write UTF-8 with LF, which Windows would otherwise turn into cp1252 with CRLF."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(content, indent=2, ensure_ascii=False) + "\n"
+    path.write_text(text, encoding="utf-8", newline="")
+
+
+def build_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--way-id", type=int, required=True, help="OSM way id of the circuit")
     parser.add_argument("--name", required=True, help="project.name for the generated file")
@@ -199,14 +221,22 @@ def build_arguments() -> argparse.Namespace:
     parser.add_argument("--attempts", type=int, default=6)
     parser.add_argument("--pause-s", type=float, default=20.0)
     parser.add_argument("--raw-out", type=Path, help="optional path to save the Overpass response")
-    return parser.parse_args()
+    parser.add_argument(
+        "--from-file",
+        type=Path,
+        help="read a saved Overpass response instead of asking the server; it may hold many ways",
+    )
+    return parser.parse_args(argv)
 
 
-def main() -> int:
-    args = build_arguments()
-    payload = fetch_way(args.way_id, args.overpass_url, args.attempts, args.pause_s)
+def main(argv: list[str] | None = None) -> int:
+    args = build_arguments(argv)
+    if args.from_file:
+        payload = read_way(args.from_file, args.way_id)
+    else:
+        payload = fetch_way(args.way_id, args.overpass_url, args.attempts, args.pause_s)
     if args.raw_out:
-        args.raw_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+        write_json(args.raw_out, payload)
 
     elements = payload.get("elements", [])
     if not elements:
@@ -253,8 +283,7 @@ def main() -> int:
         "kart": KART_BLOCK,
         "simulation": SIMULATION_BLOCK,
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(project, indent=2, ensure_ascii=False) + "\n")
+    write_json(args.output, project)
 
     xs = [x for x, _ in rounded]
     ys = [y for _, y in rounded]
