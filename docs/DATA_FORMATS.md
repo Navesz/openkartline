@@ -53,6 +53,8 @@ The current schema is [okl-project-0.2.0.schema.json](../packages/schemas/okl-pr
 
 The centerline contains distinct points and closes implicitly. `width_m` is the uniform total usable width. `track.background` is optional editor chrome: a re-encoded JPEG/PNG data URL plus its pixel size and the metres-per-pixel scale set by the two-click calibration tool. Simulation is blocked while a background is present without `scale_m_per_px`, because pixel units would produce a plausible but wrong lap time. When the embedded image alone would push the project past the 1 MiB budget, the writer omits `image_data_url`, keeps the geometry and calibration, and surfaces a warning.
 
+`simulation.settings.sample_count` records how many stations the saved lap was solved with. The web app writes and validates it, and does not solve with it on opening: it places stations by distance along the track, because a count that nobody can see would change the lap time for no visible reason.
+
 Project timestamps describe the file record; they do not affect simulation. The reader rejects unsupported versions, excessive file/point sizes, non-finite or out-of-range values, and unsafe solver settings.
 
 `0.2.0` is an alpha contract. Readers reject incompatible versions with an actionable message. Unknown-field preservation and automated migrations are future work and must land before any stable-format promise.

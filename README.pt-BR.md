@@ -37,7 +37,8 @@ Este é um projeto de engenharia e aprendizado, não um sistema de segurança. O
 - Definir largura e sentido da pista ou começar com circuitos sintéticos e exemplos do OpenStreetMap.
 - Informar potência, massa, velocidade máxima, aderência lateral e capacidade de frenagem.
 - Calcular uma linha determinística de mínima flexão e um perfil cíclico de velocidade point-mass.
-- Ver linha colorida, gráficos por distância, métricas e referências práticas sincronizadas.
+- Ler uma tabela de frenagem: uma linha por curva, com o ponto de frenagem, a velocidade mínima e o ponto de retomada. Copie como texto ou imprima com o mapa em uma página.
+- Ver a linha colorida e os gráficos por distância sincronizados, e assistir à volta.
 - Salvar e reabrir projetos portáteis `.okl.json` (schema 0.2.0, com imagem de fundo opcional).
 - Rodar somente no navegador com um port TypeScript do motor (testado à paridade contra fixtures do Python) ou conectar o motor FastAPI local.
 - Receber hipóteses, erros de geometria, estado do solver, versão do modelo e diagnósticos explícitos.
@@ -95,7 +96,7 @@ Em outro terminal, execute a aplicação web:
 pnpm dev
 ```
 
-Abra `http://localhost:5173`. O cabeçalho mostra **Motor MVP conectado** quando usa a API Python e **Modo local** quando usa o fallback determinístico do navegador. A interface abre em inglês por padrão; use o controle EN/PT no cabeçalho para mudar para português. A documentação interativa da API fica em `http://127.0.0.1:8000/docs`.
+Abra `http://localhost:5173`. O cabeçalho mostra **Motor Python conectado** quando usa a API Python e **Roda no seu navegador** quando quem responde é o solver do navegador. A interface abre em inglês por padrão; use o controle EN/PT no cabeçalho para mudar para português. A documentação interativa da API fica em `http://127.0.0.1:8000/docs`.
 
 Para executar a verificação local completa:
 

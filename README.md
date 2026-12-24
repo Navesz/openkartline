@@ -37,7 +37,8 @@ This is an engineering and learning tool, not a safety system. Its output is an 
 - Set track width and direction and start from synthetic circuits or OpenStreetMap examples.
 - Describe kart power, mass, top speed, lateral grip, and braking capability.
 - Calculate a deterministic minimum-bending path and cyclic point-mass speed profile.
-- Inspect a color-coded line, synchronized distance charts, metrics, and driving references.
+- Read a braking table: one row per corner with the braking point, the slowest speed, and the throttle point. Copy it as text or print it with the map on one page.
+- Inspect a color-coded line and synchronized distance charts, and watch the lap play back.
 - Save and reopen portable `.okl.json` projects (schema 0.2.0, with optional background image).
 - Run entirely in the browser with a TypeScript port of the engine (parity-tested against Python fixtures) or connect to the local FastAPI engine.
 - Receive explicit assumptions, geometry errors, solver state, model version, and diagnostics.
@@ -94,7 +95,7 @@ Run the web application in another:
 pnpm dev
 ```
 
-Open `http://localhost:5173`. The header says **MVP engine connected** when the Python API is in use and **Local mode** when the deterministic browser fallback is active. The interface is in English by default and switches to Portuguese from the EN/PT control in the header. API documentation is available at `http://127.0.0.1:8000/docs`.
+Open `http://localhost:5173`. The header says **Python engine connected** when the Python API is in use and **Runs in your browser** when the browser solver answers. The interface is in English by default and switches to Portuguese from the EN/PT control in the header. API documentation is available at `http://127.0.0.1:8000/docs`.
 
 Run the complete local verification:
 

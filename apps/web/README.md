@@ -12,18 +12,19 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Vite serves `http://localhost:5173` and proxies `/api` to `http://127.0.0.1:8000`. If the API is unavailable, the UI stays usable through the deterministic browser fallback and labels that mode explicitly.
+Vite serves `http://localhost:5173` and proxies `/api` to `http://127.0.0.1:8000`. Without the API the app solves laps in the browser, and the header says so.
 
 ## Current capabilities
 
-- Three synthetic presets and a closed centerline editor.
+- Four real circuits, three synthetic ones, and a closed centerline editor.
 - Point drag/add/remove, pan, zoom, fit, undo, and redo.
-- Kart, driver, grip, braking, and solver inputs with visible bounds.
+- Kart, driver, grip, braking, and margin inputs with visible bounds.
 - `.okl.json` local import/export.
 - API adapter from centerline/width input to explicit boundaries.
-- Browser point-mass fallback.
-- SVG racing-line and distance-chart visualization.
-- Stale-result, loading, invalid-input, fallback, and success states.
+- Browser port of the engine, and a coarser fallback that says when it answered.
+- Laps that solve themselves: `src/hooks/useLap.ts` keeps the result, and what it answers, together.
+- SVG racing line, distance chart, and a braking table (`src/domain/corners.ts`) that can be copied or printed.
+- Previous-lap, solving, invalid-input, fallback, and success states.
 
 ## Verify
 

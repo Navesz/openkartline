@@ -6,6 +6,9 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ### Added
 
+- A braking table. One row per corner: where to brake, the slowest speed, and where the throttle goes back on, in metres from the start line. A row lights its corner on the map and in the chart, and follows the kart during the replay. The table can be copied as plain text, with a visible failure and the text to copy by hand when the browser refuses, or printed with the map on one A4 page that has a column for your own notes.
+- The smallest distance between the kart and the edge, measured on the finished line, with a warning beside the lap time when it is less than the margin asked for.
+- The start line is named on the map, with the direction of travel and a scale bar.
 - A parity gate that runs in both directions. `engineParity.test.ts` only ever checked the TypeScript port against the committed fixtures, so a Python-only change with the export step skipped left every job green; `tests/python/test_parity_fixtures.py` now holds the engine to the same fixtures and tolerances.
 - A scheduled supply-chain audit of the committed lockfiles. `dependency-review` inspects a pull request's diff, so an advisory published against an already-pinned package was invisible to it.
 - An ESLint rule that fails the build on user-facing text written directly into a component, and tests that fail on a message key nobody renders or one whose locales disagree about placeholders.
@@ -19,6 +22,12 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ### Changed
 
+- The app opens on a real circuit, Volta Redonda, already solved, with the map in a view that has nothing to grab. "Edit track" or V brings the control points out; Escape puts them away. Dragging the ground moves the map in either mode, so the separate Move tool is gone.
+- Laps solve themselves. A new circuit, a project, a GPS trace, or an undo back to another circuit is solved before the next paint, and an edit 150 ms after it stops. "Recalculate lap" is gone; "Simulate again" is shown only while the Python engine is connected.
+- The "Samples" field is gone. Across its range it moved the lap time by 6% to 37% on the shipped circuits, with nothing to say why. Stations are now 3 m apart, or closer on circuits under 480 m, up to the 500 the project format allows. A project's `sample_count` is still written and checked, and no longer changes the lap when the file is opened. Varying the spacing by 15% still moves a shipped circuit by up to 2.1%.
+- The lap time carries the words "smooth baseline" beside it, in both languages.
+- "Local mode" and "Local fallback" read "Runs in your browser", and the solver's name moved to "How this lap was solved". The two cases that need attention, the coarser fallback solver and a margin that was not kept, are shown in the open.
+- The speed chart gives each pedal a lane of its own and shades and numbers the braking zones.
 - Python 3.14 is supported, and `requires-python` is now `>=3.11,<3.15`. CI runs the Python suite on 3.14 alongside 3.11–3.13, and the upper bound keeps the published wheel from admitting a Python version the suite has never run on; a test fails when the bound and the CI matrix name different versions.
 - Figures are formatted in the reader's language. Every number came from `toFixed`, so Portuguese showed `1.05` for a grip coefficient and `1200` where the language groups as `1.200`. SVG path data and lap times are deliberately excluded: a comma is a coordinate separator in the first, and motorsport convention in the second.
 - A solved lap follows the language toggle. Event labels, result notes and the status line were rendered to strings when the lap was computed, so switching locale left the panel half translated.
@@ -35,6 +44,12 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ### Fixed
 
+- Braking points no longer go missing. The list came from the solver's raw markers, was cut to twelve events of any kind and then to ten, so Adria showed one of its nine braking zones and Baltar one of eight. The table is read off the same drive modes that colour the line, and a test holds the two equal on all seven circuits with two karts.
+- Choosing another circuit no longer draws the previous circuit's line over it, or keeps its lap time. While a point is being moved the old line is faded and the lap is headed "Previous lap".
+- The margin is kept on the finished line. The solver holds it at its own stations against a smoothed corridor, which let the kart 8 to 22 cm closer to the drawn edge than asked on six of the seven circuits, and over it on Adria and Baltar. The solver is unchanged; the app now asks it for enough extra margin to end up with the one the user typed, and asks the Python engine for the same.
+- A kart held at its top speed is drawn on the throttle. The solver reports no throttle there, since there is no acceleration left to ask for, and the map showed the fastest part of the lap as coasting.
+- Undoing back to another circuit re-frames the map, which used to stay where the other circuit had been.
+- Numbers on the map are sized on screen instead of in metres, at which they were about 5 px tall.
 - The link on the logo is named by the text it shows. An `aria-label` stood in for that text and left "RACING LINE LAB" out, so voice control could not reach the link by those words.
 - The scheduled audit reports on both lockfiles every time. The Python audit was a later step of the same job and was skipped whenever the JavaScript one failed, which hid an advisory against certifi. Both lockfiles are refreshed past every advisory known on 2026-12-23.
 - Canvas input lands under the pointer. The surface and the view box rarely share an aspect ratio, and the browser draws the view box at one uniform scale with bands on the longer side, but the pointer mapping stretched each axis across the whole surface. A point dragged near the top of Aurora Circuit on a 1280x720 desktop came to rest 14 px below the cursor on Chromium, Firefox and WebKit alike; panning lagged the hand along that axis, and a calibration span along it measured short, so the photo was scaled up by as much as that axis was stretched. None of the end-to-end specs dragged a point, so none could see it.

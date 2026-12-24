@@ -93,6 +93,15 @@ The API accepts `power_hp` because it is familiar in karting and converts it imm
 
 The path is a local baseline, not proof of global minimum curvature and not a joint minimum-time solution.
 
+### What the web app asks the pipeline for
+
+The solver is shared with the Python engine and pinned by the parity fixtures ([ADR 0005](adr/0005-parity-constrains-the-solver.md)). Two of its shortcomings are therefore handled in what the app asks for, not in the solver:
+
+- **Stations by distance.** `stationCountFor` (`apps/web/src/domain/stations.ts`) spaces them 3 m apart, or closer on short circuits. The solver stops at an iteration limit, so its answer depends on the station count; a fixed spacing gives each track one answer. `stations.test.ts` bounds what is left.
+- **The margin on the finished line.** The solver holds the margin at its stations, inside a smoothed corridor. `planRacingLine` (`apps/web/src/domain/plannedLine.ts`) measures the finished line against the drawn edges and, when it is short, solves again with the shortfall added. The same margin is sent to the Python engine. A line that still comes too close carries a warning.
+
+The braking table is derived from the drive mode of each sample (`apps/web/src/domain/corners.ts`), the same field that colours the line, for either engine. The engine's own markers are part of the API contract and are not displayed.
+
 ## Failure boundaries
 
 - HTML limits improve input ergonomics but domain validation remains authoritative.
