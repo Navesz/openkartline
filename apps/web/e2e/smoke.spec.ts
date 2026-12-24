@@ -107,6 +107,45 @@ test('draws each corner number on its own marker', async ({ page }) => {
   expect(Math.min(...markers.map((marker) => marker.height))).toBeGreaterThan(11)
 })
 
+test('keeps the corner numbers and the name of the track clear of the tools on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  // Portuguese has the longer words, and pushed the name under the buttons.
+  await page.getByRole('button', { name: 'PT' }).click()
+  const picker = page.getByRole('combobox', { name: 'Circuito' })
+  for (const key of ['voltaRedonda', 'adria', 'casteloBranco', 'baltar', 'technical', 'oval', 'hairpin']) {
+    await picker.selectOption(key)
+    await expect(picker).toHaveValue(key)
+    const covered = await page.evaluate(() => {
+      const boxesOf = (selector: string) =>
+        [...document.querySelectorAll(selector)].map((element) => ({
+          name: element.textContent,
+          box: element.getBoundingClientRect(),
+        }))
+      const stage = document.querySelector('.track-stage')!.getBoundingClientRect()
+      const tools = boxesOf('.canvas-toolbar, .canvas-legend, .watch-lap')
+      const names = boxesOf('.track-heading h2, .track-heading p span')
+      const numbers = boxesOf('.corner-marker circle')
+      const touch = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      const over = [
+        ...[...names, ...numbers].flatMap(({ name, box }) =>
+          tools.filter((tool) => touch(box, tool.box)).map((tool) => `${name || 'number'} x ${tool.name}`),
+        ),
+        ...numbers.flatMap(({ box }) =>
+          names.filter((other) => touch(box, other.box)).map((other) => `number x ${other.name}`),
+        ),
+        ...numbers
+          .filter(({ box }) => box.left < stage.left || box.right > stage.right)
+          .map(() => 'number off the map'),
+      ]
+      return { over, numbers: numbers.length }
+    })
+    expect(covered.numbers, key).toBeGreaterThan(2)
+    expect(covered.over, key).toEqual([])
+  }
+})
+
 test('a click on a row lights the same corner on the map and in the chart', async ({ page }) => {
   await page.goto('./')
   await page.locator('.braking-table tbody tr').nth(2).click()
