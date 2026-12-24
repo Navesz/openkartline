@@ -13,6 +13,8 @@ await loadCircuits()
 // finds there, so a test that picks a circuit would choose what the next one
 // starts on.
 afterEach(() => window.history.replaceState(null, '', '/'))
+// Nor may the lap one test ended on be what the next one is left with.
+afterEach(() => window.sessionStorage.clear())
 
 Object.defineProperty(URL, 'createObjectURL', { value: () => 'blob:openkartline-test', configurable: true })
 Object.defineProperty(URL, 'revokeObjectURL', { value: () => undefined, configurable: true })

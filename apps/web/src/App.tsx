@@ -29,6 +29,7 @@ import {
   DEFAULT_KART,
   DEFAULT_MARGIN_M,
   DEFAULT_TRACK_KEY,
+  isExampleKart,
   loadCircuits,
   PRESETS,
   sharesLayout,
@@ -52,6 +53,7 @@ import { useI18n } from './i18n/context'
 import { formatLapTime } from './i18n/formatNumber'
 import { LOCALES, LOCALE_LABEL } from './i18n/locales'
 import { checkApiHealth } from './services/api'
+import { keepLap, keptLap } from './services/keptLap'
 import {
   addressFragment,
   lapFragment,
@@ -61,6 +63,9 @@ import {
 } from './services/lapLink'
 import { downloadProject, parseProject, toProject } from './services/projectFile'
 import { noteForError, notesForError } from './domain/localisedError'
+
+/** How long a lap has to stand before it is kept for a reload. A photo makes that a megabyte. */
+const KEEP_DELAY_MS = 300
 
 function freshPreset(key: string): TrackInput {
   const preset = PRESETS[key] ?? PRESETS[DEFAULT_TRACK_KEY]
@@ -110,7 +115,10 @@ export default function App() {
   // Read once, before anything is drawn, so that whoever opens a link sees that
   // lap and not the example first.
   const [opening] = useState(() => lapIn(window.location.hash))
-  const opened = opening && !Array.isArray(opening) ? opening : null
+  // Without a link, or with one that cannot be opened, a tab that is loaded
+  // again goes on where it was.
+  const [kept] = useState(() => (opening && !Array.isArray(opening) ? null : keptLap()))
+  const opened = opening && !Array.isArray(opening) ? opening : kept
   const trackHistory = useHistory<TrackInput>(opened?.track ?? freshPreset(DEFAULT_TRACK_KEY))
   const track = trackHistory.value
   const setTrack = trackHistory.set
@@ -140,16 +148,22 @@ export default function App() {
   const [rate, setRate] = useState<PlaybackRate>(1)
   const [elapsedS, setElapsedS] = useState(0)
   const [apiAvailable, setApiAvailable] = useState(false)
-  const [notice, setNotice] = useState<Notice | null>(() =>
-    Array.isArray(opening) ? { level: 'error', notes: opening } : null,
-  )
+  const [notice, setNotice] = useState<Notice | null>(() => {
+    if (Array.isArray(opening)) return { level: 'error', notes: opening }
+    if (!kept) return null
+    const notes: ResultNote[] = [{ key: 'app.statusKeptLap', params: { name: kept.track.name } }]
+    return { level: 'success', notes, quiet: true }
+  })
   const [openForms, setOpenForms] = useState<OpenForms>({ track: false, kart: false })
   /**
    * What was driven on a track that came from a GPS file, held against the very
    * centreline it was driven on: an edit is no longer that track, and an undo
    * brings back both.
    */
-  const [driven, setDriven] = useState<{ on: Point[]; lap: DrivenLap } | null>(null)
+  const [driven, setDriven] = useState<{ on: Point[]; lap: DrivenLap } | null>(
+    () => kept && kept.driven && { on: kept.track.centerline, lap: kept.driven },
+  )
+  const drivenHere = driven?.on === track.centerline ? driven.lap : null
   /** How often the address was changed to one that opened nothing. */
   const [strayAddresses, setStrayAddresses] = useState(0)
   /** The circuit that was picked before its shape was here. The map keeps the one it has. */
@@ -419,6 +433,19 @@ export default function App() {
       // Some embedded pages may not touch their address. The lap is unaffected.
     }
   }, [circuits, fragment, hasErrors, kart, safetyMarginM, strayAddresses, track])
+
+  // What the address does not say, this tab remembers. While a figure is out of
+  // range there is no lap to go back to, so the last one that could be solved stays.
+  const isExample =
+    trackPresetKey === DEFAULT_TRACK_KEY && isExampleKart(kart) && safetyMarginM === DEFAULT_MARGIN_M
+  useEffect(() => {
+    if (hasErrors) return
+    const timer = window.setTimeout(() => {
+      const inAddress = window.location.hash.slice(1) === fragment
+      keepLap(isExample || inAddress ? null : { track, kart, safetyMarginM, driven: drivenHere })
+    }, KEEP_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [drivenHere, fragment, hasErrors, isExample, kart, safetyMarginM, strayAddresses, track])
 
   const updateTrack = (patch: Partial<TrackInput>) => {
     trackHistory.set((current) => ({ ...current, ...patch }))
@@ -786,7 +813,7 @@ export default function App() {
         selectSample(index)
         showMap()
       }}
-      driven={driven?.on === track.centerline ? driven.lap : null}
+      driven={drivenHere}
       link={fragment === null ? null : `${window.location.origin}${window.location.pathname}#${fragment}`}
       onChangeKart={phone ? showKartForm : undefined}
     />

@@ -21,9 +21,13 @@ OpenKartLine is designed to work locally without an account. Track projects and 
 
 The app writes only the names of a listed circuit and kart class into the address by itself. Anything typed, drawn, or imported stays out of it until you copy the link.
 
+## What stays on the device
+
+The lap on screen is kept in the tab's own storage (`sessionStorage`), so that a reload, or a phone that drops the tab to save memory, does not lose it. That covers the track, the photo behind it, the kart and driver figures, and the best lap out of a GPS file. It never leaves the browser and is gone when the tab is closed; "Restore example" removes it sooner. Only the chosen language is kept for longer. To keep a lap, save the project file.
+
 ## GPS files
 
-A GPS file is read in the browser and is not uploaded. The app keeps the shape of one lap, in metres from the middle of the track, and the best lap time. The positions on Earth, the dates and the other laps are dropped once the file is read. The file's name becomes the name of the track: change it before saving or sharing if it says more than you want.
+A GPS file is read in the browser and is not uploaded. The app keeps the shape of the track that the laps in it make, in metres from the middle of the track, and the best lap time. The positions on Earth, the dates and the single laps are dropped once the file is read. The file's name becomes the name of the track: change it before saving or sharing if it says more than you want.
 
 ## User responsibilities
 

@@ -103,4 +103,13 @@ test('imports a whole session, pits and all, as one lap beside the best one driv
   expect(Math.abs(minutes * 60 + seconds - lapTimeS)).toBeLessThan(0.4)
   const length = (await page.locator('.lap-stats dd').first().textContent())!.replace(/[^\d]/g, '')
   expect(Math.abs(Number(length) / 1198 - 1)).toBeLessThan(0.02)
+
+  // A phone drops a tab it is short of memory for, and loads it again later.
+  const lap = await page.locator('.lap-figure strong').textContent()
+  await page.waitForFunction(() => sessionStorage.getItem('okl.lap')?.includes('Castelo, second session'))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Castelo, second session' })).toBeVisible()
+  await expect(page.locator('.lap-figure strong')).toHaveText(lap!)
+  await expect(page.getByRole('heading', { name: 'Your best of 8 laps' })).toBeVisible()
+  await expect(page).not.toHaveURL(/#./)
 })

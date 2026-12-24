@@ -1,5 +1,5 @@
 import { Profiler } from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -1589,6 +1589,77 @@ describe('a GPS session', () => {
     ).toBeInTheDocument()
     expect(lapFigure(container)).toBe(before)
     expect(screen.getByLabelText('Circuit')).toHaveValue(DEFAULT_TRACK_KEY)
+  })
+})
+
+describe('loading the page again', () => {
+  /** Long enough for the lap on screen to be kept. */
+  const keep = () => act(() => new Promise((resolve) => setTimeout(resolve, 350)))
+
+  it('brings back a typed kart and an imported track, with the lap that was driven on it', async () => {
+    const user = userEvent.setup()
+    const first = renderApp()
+    const { points } = drivenSession(PRESETS.voltaRedonda, { laps: 3 })
+    await user.upload(
+      first.container.querySelector('input[type="file"][accept*="gpx"]') as HTMLInputElement,
+      new File([asGpx(points)], 'Tuesday.gpx', { type: 'application/gpx+xml' }),
+    )
+    await screen.findByText(/^3 complete laps found/)
+    fireEvent.change(screen.getByLabelText(/driver weight/i), { target: { value: '81.5' } })
+    await solved(() => expect(lapHeading(first.container)).toBe('Estimated lap'))
+    const before = {
+      lap: lapFigure(first.container),
+      driven: first.container.querySelector('.driven-lap')!.textContent,
+    }
+    await keep()
+    first.unmount()
+
+    const { container } = renderApp()
+    expect(screen.getByRole('heading', { name: 'Tuesday' })).toBeInTheDocument()
+    expect(container.querySelector('#driver-mass')).toHaveValue(81.5)
+    expect(lapFigure(container)).toBe(before.lap)
+    expect(container.querySelector('.driven-lap')).toHaveTextContent(before.driven!)
+    expect(container.querySelector('.run-message')).toHaveTextContent('Tuesday, as you left it.')
+    // It is in no address, so the address does not say it.
+    expect(window.location.hash).toBe('')
+
+    // And "Restore example" is the end of it.
+    await user.click(screen.getByRole('button', { name: 'Restore example' }))
+    await keep()
+    cleanup()
+    renderApp()
+    expect(screen.getByLabelText('Circuit')).toHaveValue(DEFAULT_TRACK_KEY)
+    expect(document.querySelector('#driver-mass')).toHaveValue(75)
+  })
+
+  it('opens the link in the address, if there is one, and not what was kept', async () => {
+    const first = renderApp()
+    fireEvent.change(screen.getByLabelText(/driver weight/i), { target: { value: '81.5' } })
+    await keep()
+    first.unmount()
+    window.history.replaceState(null, '', '/#track=adria&kart=senior')
+    const second = renderApp()
+    expect(screen.getByLabelText('Circuit')).toHaveValue('adria')
+    expect(screen.getByLabelText('Class')).toHaveValue('senior')
+    second.unmount()
+
+    // A link that cannot be opened takes nothing away from it either.
+    window.history.replaceState(null, '', '/#track=nowhere')
+    renderApp()
+    expect(document.querySelector('.run-bar.error')).toHaveTextContent(/could not be opened/)
+    expect(document.querySelector('#driver-mass')).toHaveValue(81.5)
+  })
+
+  it('goes back to the last lap that could be solved', async () => {
+    const first = renderApp()
+    const weight = screen.getByLabelText(/driver weight/i)
+    fireEvent.change(weight, { target: { value: '81.5' } })
+    await keep()
+    fireEvent.change(weight, { target: { value: '900' } })
+    await keep()
+    first.unmount()
+    renderApp()
+    expect(document.querySelector('#driver-mass')).toHaveValue(81.5)
   })
 })
 

@@ -148,5 +148,7 @@ export const app = defineMessages({
     en: 'The GPS file could not be imported.',
     'pt-BR': 'Não foi possível importar o GPS.',
   },
+  // After a reload of the page, with something on it that no link says.
+  'app.statusKeptLap': { en: '{name}, as you left it.', 'pt-BR': '{name}, como você deixou.' },
   'app.statusExampleRestored': { en: 'Example restored.', 'pt-BR': 'Exemplo restaurado.' },
 })
