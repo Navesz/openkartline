@@ -4,6 +4,15 @@ const EPSILON = 1e-8
 
 export const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 
+/**
+ * A place somebody pointed at or drove over, to the centimetre. That is finer
+ * than a mouse or a GPS receiver, and it keeps a link to the track short.
+ */
+export const toCentimetre = ({ x, y }: Point): Point => ({
+  x: Math.round(x * 100) / 100,
+  y: Math.round(y * 100) / 100,
+})
+
 export function signedArea(points: Point[]): number {
   return (
     points.reduce((sum, point, index) => {

@@ -1,4 +1,4 @@
-import { distance, resampleClosed, segmentsIntersect, signedArea } from './geometry'
+import { distance, resampleClosed, segmentsIntersect, signedArea, toCentimetre } from './geometry'
 import { bestTimeS, splitLaps, typicalLap, type TracePoint } from './sessionLaps'
 import type { Direction, Point } from './types'
 import { LocalisedError } from './localisedError'
@@ -243,12 +243,6 @@ function crossesAllOver(centerline: Point[]): boolean {
     }
   return false
 }
-
-/** To the centimetre: finer than any logger, and short enough to fit in a link. */
-const toCentimetre = ({ x, y }: Point): Point => ({
-  x: Math.round(x * 100) / 100,
-  y: Math.round(y * 100) / 100,
-})
 
 /**
  * GPS trace to a track centerline: project, find the laps, take one, simplify

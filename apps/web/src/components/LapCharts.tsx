@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type PointerEvent } from 'react'
 import { cornerAt, type LapCorner } from '../domain/corners'
 import type { LapSample, SimulationResult } from '../domain/types'
 import { useElementSize } from '../hooks/useElementSize'
@@ -48,6 +48,7 @@ export function LapCharts({ result, corners, selectedSample, cursor, onSelectedS
   // at any width.
   const svgRef = useRef<SVGSVGElement>(null)
   const { width, height } = useElementSize(svgRef, FALLBACK)
+  const swipe = useRef<{ x: number; y: number; along: boolean } | null>(null)
   const { samples, trackLengthM } = result
 
   const plotWidth = Math.max(1, width - LEFT - RIGHT)
@@ -98,6 +99,22 @@ export function LapCharts({ result, corners, selectedSample, cursor, onSelectedS
       numbered.push(corner)
   }
 
+  const pointAt = (event: PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const pointerX = ((event.clientX - rect.left) / rect.width) * width
+    const ratio = Math.max(0, Math.min(1, (pointerX - LEFT) / plotWidth))
+    onSelectedSample(sampleAt(samples, ratio * trackLengthM))
+  }
+
+  /** A finger that goes up or down is scrolling the page past the chart, not reading it. */
+  const swipesAlong = (event: PointerEvent) => {
+    const from = swipe.current
+    if (!from) return false
+    const across = Math.abs(event.clientX - from.x)
+    from.along ||= across > 6 && across > Math.abs(event.clientY - from.y)
+    return from.along
+  }
+
   return (
     <section className="chart-card" aria-label={t('results.telemetryAria')}>
       <div className="chart-heading">
@@ -117,13 +134,18 @@ export function LapCharts({ result, corners, selectedSample, cursor, onSelectedS
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={t('results.chartAria')}
-        onPointerMove={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect()
-          const pointerX = ((event.clientX - rect.left) / rect.width) * width
-          const ratio = Math.max(0, Math.min(1, (pointerX - LEFT) / plotWidth))
-          onSelectedSample(sampleAt(samples, ratio * trackLengthM))
+        onPointerDown={(event) => {
+          swipe.current = { x: event.clientX, y: event.clientY, along: false }
         }}
-        onPointerLeave={() => onSelectedSample(null)}
+        onPointerMove={(event) => {
+          if (event.pointerType === 'touch' && !swipesAlong(event)) return
+          pointAt(event)
+        }}
+        onPointerUp={pointAt}
+        // A finger has to lift before its reading can be seen, so that stays.
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch') onSelectedSample(null)
+        }}
       >
         {corners.map((corner) => {
           const startM = startOf(corner)

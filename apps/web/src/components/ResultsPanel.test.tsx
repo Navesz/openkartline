@@ -7,6 +7,7 @@ import { simulateInBrowser } from '../domain/simulator'
 import { stationCountFor } from '../domain/stations'
 import type { SimulationResult } from '../domain/types'
 import { I18nProvider } from '../i18n/I18nProvider'
+import { stubPhone } from '../test/phone'
 import { ResultsPanel } from './ResultsPanel'
 
 beforeEach(() => localStorage.clear())
@@ -29,6 +30,8 @@ function renderPanel(overrides: Partial<Props> = {}) {
     result,
     corners,
     current: true,
+    driven: null,
+    link: 'https://example.test/#track=adria',
     selectedSample: null,
     onSelect: vi.fn(),
     ...overrides,
@@ -249,5 +252,88 @@ describe('what the lap time is worth', () => {
     renderPanel({ result: null, corners: [] })
     expect(screen.getByRole('heading', { name: 'No lap yet' })).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+})
+
+describe('sending the lap to somebody', () => {
+  const link = 'https://example.test/#track=adria'
+
+  it('copies the link and nothing else, so that a messenger shows its preview', async () => {
+    const writeText = stubClipboard(() => Promise.resolve())
+    renderPanel({ link })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(link)
+    expect(screen.getByText('Link copied. It opens this track with this kart.')).toHaveAttribute(
+      'role',
+      'status',
+    )
+  })
+
+  it('says when nothing was copied, and leaves the link selected', async () => {
+    stubClipboard(() => Promise.reject(new Error('denied')))
+    renderPanel({ link })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    const field = await screen.findByRole('textbox', { name: 'Link to this lap' })
+    expect(field).toHaveValue(link)
+    expect(field).toHaveFocus()
+    expect(screen.getByText(/Nothing was copied: select the link/)).toBeInTheDocument()
+  })
+
+  it('is off while there is no lap a link could open', () => {
+    renderPanel({ link: null })
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeDisabled()
+  })
+
+  it('opens the sheet of a phone that has one, and copies on one that has not', async () => {
+    stubPhone()
+    const share = vi.fn(() => Promise.resolve())
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, share, clipboard: { writeText } })
+    const { unmount } = renderPanel({ link })
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    await vi.waitFor(() => expect(share).toHaveBeenCalledExactlyOnceWith({ title: track.name, url: link }))
+    expect(writeText).not.toHaveBeenCalled()
+    unmount()
+
+    vi.stubGlobal('navigator', { ...navigator, share: undefined, clipboard: { writeText } })
+    renderPanel({ link })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledOnce())
+  })
+
+  it('takes a closed sheet for an answer, and copies when the sheet does not open', async () => {
+    stubPhone()
+    const writeText = vi.fn(() => Promise.resolve())
+    const share = vi.fn(() => Promise.reject(new DOMException('closed', 'AbortError')))
+    vi.stubGlobal('navigator', { ...navigator, share, clipboard: { writeText } })
+    renderPanel({ link })
+    const button = screen.getByRole('button', { name: 'Share' })
+    fireEvent.click(button)
+    await vi.waitFor(() => expect(share).toHaveBeenCalledOnce())
+    await Promise.resolve()
+    expect(writeText).not.toHaveBeenCalled()
+
+    share.mockImplementation(() => Promise.reject(new DOMException('no target', 'NotAllowedError')))
+    fireEvent.click(button)
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith(link))
+  })
+})
+
+describe('a lap that was driven', () => {
+  it('stands beside the estimate, to the tenth, with the difference between them', () => {
+    const { container, update } = renderPanel({ driven: { timeS: result.lapTimeS + 1.23, laps: 5 } })
+    const note = () => container.querySelector('.driven-lap')
+    expect(note()).toHaveTextContent('Your best of 5 laps')
+    expect(note()!.querySelector('strong')!.textContent).toMatch(/^1:1\d\.\d$/)
+    expect(note()).toHaveTextContent('1.2 s slower than the estimate')
+
+    update({ driven: { timeS: result.lapTimeS - 0.52, laps: 1 } })
+    expect(note()).toHaveTextContent('Your lap')
+    expect(note()).toHaveTextContent('0.5 s faster than the estimate')
+    update({ driven: { timeS: result.lapTimeS + 0.02, laps: 1 } })
+    expect(note()).toHaveTextContent('the same as the estimate')
+    update({ driven: null })
+    expect(note()).toBeNull()
   })
 })

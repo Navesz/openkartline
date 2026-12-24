@@ -52,6 +52,10 @@ export const canvas = defineMessages({
   'canvas.legendBrake': { en: 'Brake', 'pt-BR': 'Freio' },
   'canvas.legendCoast': { en: 'Coast', 'pt-BR': 'Sem pedal' },
   'canvas.legendThrottle': { en: 'Throttle', 'pt-BR': 'Acelerador' },
+  // What a tap on a corner says, on a phone, in the words the table copies as.
+  'canvas.readoutBrake': { en: 'Brake at {distance} m', 'pt-BR': 'Freie em {distance} m' },
+  'canvas.readoutLift': { en: 'Lift off, no brakes', 'pt-BR': 'Só alivie, sem frear' },
+  'canvas.readoutSpeed': { en: '{speed} km/h', 'pt-BR': '{speed} km/h' },
   'canvas.removeLastTitle': { en: 'Remove last point', 'pt-BR': 'Remover último ponto' },
   'canvas.removeLast': { en: 'Remove last', 'pt-BR': 'Remover último' },
 })

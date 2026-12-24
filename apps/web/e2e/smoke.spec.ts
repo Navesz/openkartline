@@ -171,7 +171,16 @@ test('prints the map and the whole table on one A4 page', async ({ page, browser
   for (const screenOnly of ['.app-header', '.control-panel', '.canvas-toolbar', '.chart-card', '.take-away'])
     await expect(page.locator(screenOnly)).toBeHidden()
 
-  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
-  expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
-  expect(pdf).toMatch(/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/)
+  const pages = async () => {
+    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+    expect(pdf).toMatch(/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/)
+    return pdf.match(/\/Type\s*\/Page[^s]/g)!.length
+  }
+  expect(await pages()).toBe(1)
+
+  // The same sheet from a phone, whose layout is for the screen alone.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('heading', { name: 'Kartódromo de Castelo Branco' })).toBeVisible()
+  await expect(page.locator('.kart-line')).toBeVisible()
+  expect(await pages()).toBe(1)
 })

@@ -6,12 +6,15 @@ import App from './App'
 import { GPS_LIMITS } from './domain/gpx'
 import { lapCorners } from './domain/corners'
 import { frameAtElapsed } from './domain/playback'
-import { DEFAULT_KART, DEFAULT_TRACK_KEY, PRESETS } from './domain/presets'
+import { DEFAULT_KART, DEFAULT_TRACK_KEY, KART_PRESETS, PRESETS, toKartInput } from './domain/presets'
 import { simulateInBrowser } from './domain/simulator'
 import { stationCountFor } from './domain/stations'
+import { lapFragment } from './services/lapLink'
 import { toProject } from './services/projectFile'
 import type { KartInput, SimulationResult, TrackInput } from './domain/types'
 import { I18nProvider } from './i18n/I18nProvider'
+import { stubPhone } from './test/phone'
+import { asGpx, drivenSession } from './test/session'
 
 /*
  * The chosen locale is persisted, so a test that switches language leaves every
@@ -1316,5 +1319,274 @@ describe('an engine that rejects several fields', () => {
     expect(container.querySelector('.run-message')).toHaveTextContent(
       'The engine rejected kart.power_hp: too big. The engine rejected settings.sample_count: too small.',
     )
+  })
+})
+
+describe('opening a link to a lap', () => {
+  const goTo = (hash: string) => window.history.replaceState(null, '', `/${hash}`)
+  const senior = toKartInput(KART_PRESETS.senior)
+
+  it('starts on that lap, and never draws the example first', () => {
+    goTo('#track=adria&kart=senior')
+    const laps: string[] = []
+    let container: HTMLElement | null = null
+    const { container: root } = render(
+      <I18nProvider>
+        <Profiler id="app" onRender={() => container && laps.push(lapFigure(container))}>
+          <App />
+        </Profiler>
+      </I18nProvider>,
+      { container: (container = document.body.appendChild(document.createElement('div'))) },
+    )
+    const wanted = clock(solvedHere(PRESETS.adria, senior).lapTimeS)
+    expect(lapFigure(root)).toBe(wanted)
+    expect(new Set(laps)).toEqual(new Set([wanted]))
+    expect(screen.getByLabelText('Circuit')).toHaveValue('adria')
+    expect(screen.getByLabelText('Class')).toHaveValue('senior')
+    expect(window.location.hash).toBe('#track=adria&kart=senior')
+  })
+
+  it('opens a track that is in no list, with its name, credit and margin', () => {
+    const track: TrackInput = {
+      ...PRESETS.oval,
+      name: 'Quintal',
+      attribution: 'Somebody, CC BY 4.0',
+      centerline: PRESETS.oval.centerline.map(({ x, y }) => ({ x: x * 1.1 + 0.123, y: y * 1.1 })),
+    }
+    const kart = { ...DEFAULT_KART, driverMassKg: 90 }
+    const fragment = `#${lapFragment({ track, kart, safetyMarginM: 0.35 })}`
+    goTo(fragment)
+    const { container } = renderApp()
+    expect(screen.getByRole('heading', { name: 'Quintal' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Custom track: Quintal' })).toBeInTheDocument()
+    expect(container.querySelector('.track-attribution')).toHaveTextContent('Shape: Somebody, CC BY 4.0.')
+    expect(container.querySelector('#margin')).toHaveValue(0.35)
+    const settings = { safetyMarginM: 0.35, sampleCount: stationCountFor(track) }
+    expect(lapFigure(container)).toBe(clock(simulateInBrowser({ track, kart, settings }).lapTimeS))
+    // It says what is on screen, so it stays for a reload.
+    expect(window.location.hash).toBe(fragment)
+  })
+
+  it.each([
+    ['#line=AAAA&width=8&check=nope', /could not be opened.*incomplete or was changed/],
+    ['#track=nowhere', /could not be opened.*not in this app/],
+    ['#track=adria&power=900', /could not be opened.*Power must be between 1 and 100 hp/],
+    [`#line=${'A'.repeat(20_000)}`, /could not be opened.*longer than any/],
+  ])('shows the example and the reason for %s', (hash, reason) => {
+    goTo(hash)
+    const { container } = renderApp()
+    expect(screen.getByLabelText('Circuit')).toHaveValue(DEFAULT_TRACK_KEY)
+    expect(lapFigure(container)).toBe(clock(solvedHere(PRESETS[DEFAULT_TRACK_KEY]).lapTimeS))
+    expect(container.querySelector('.run-bar.error .run-message')).toHaveTextContent(reason)
+    // The address does not go on claiming a lap that is not there.
+    expect(window.location.hash).toBe('')
+  })
+
+  it('follows a link put into the address of the open page, and leaves the lap for a bad one', () => {
+    const { container } = renderApp()
+    const follow = (hash: string) => {
+      goTo(hash)
+      act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
+    }
+    follow('#track=oval')
+    const oval = clock(solvedHere(PRESETS.oval).lapTimeS)
+    expect(lapFigure(container)).toBe(oval)
+    expect(container.querySelector('.run-message')).toHaveTextContent('Validation Oval opened from a link.')
+
+    follow('#track=nowhere')
+    expect(lapFigure(container)).toBe(oval)
+    expect(container.querySelector('.run-bar.error')).toHaveTextContent(/could not be opened/)
+
+    // The skip link's own fragment is not a lap, and takes nothing away.
+    follow('#workspace')
+    expect(lapFigure(container)).toBe(oval)
+  })
+})
+
+describe('the address of the page', () => {
+  const address = () => window.location.hash
+
+  it('names a lap picked from the lists, and says nothing once it is edited', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    expect(address()).toBe('')
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'casteloBranco')
+    expect(address()).toBe('#track=castelo-branco')
+    await user.selectOptions(screen.getByLabelText('Class'), 'junior')
+    expect(address()).toBe('#track=castelo-branco&kart=junior')
+    expect(window.history.length).toBe(1)
+
+    // Typed in, so it stays out of the browser's history.
+    const weight = screen.getByLabelText(/driver weight/i)
+    await user.clear(weight)
+    await user.type(weight, '71')
+    expect(address()).toBe('')
+    await user.selectOptions(screen.getByLabelText('Class'), 'junior')
+    expect(address()).toBe('#track=castelo-branco&kart=junior')
+    await user.click(screen.getByRole('button', { name: 'Restore example' }))
+    expect(address()).toBe('')
+  })
+
+  it('leaves the skip link alone', () => {
+    window.history.replaceState(null, '', '/#workspace')
+    renderApp()
+    expect(address()).toBe('#workspace')
+  })
+
+  it('goes into "Copy link" in full, edited or not, and not while the lap cannot be solved', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
+    renderApp()
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const button = screen.getByRole('button', { name: 'Copy link' })
+    fireEvent.click(button)
+    await vi.waitFor(() =>
+      expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/#track=volta-redonda`),
+    )
+    const weight = screen.getByLabelText(/driver weight/i)
+    await user.clear(weight)
+    await user.type(weight, '81.5')
+    fireEvent.click(button)
+    await vi.waitFor(() =>
+      expect(writeText).toHaveBeenLastCalledWith(
+        `${window.location.origin}/#track=volta-redonda&driver=81.5`,
+      ),
+    )
+    await user.clear(weight)
+    await user.type(weight, '900')
+    expect(button).toBeDisabled()
+  })
+})
+
+describe('a GPS session', () => {
+  it('comes in as one lap, under the name of the file, with the best lap beside the estimate', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const { points, lapTimeS } = drivenSession(PRESETS.baltar, { laps: 4 })
+    await user.upload(
+      container.querySelector('input[type="file"][accept*="gpx"]') as HTMLInputElement,
+      new File([asGpx(points)], 'Baltar 12 October.gpx', { type: 'application/gpx+xml' }),
+    )
+    expect(await screen.findByText(/^4 complete laps found in the GPS file/)).toBeInTheDocument()
+    // Not the name of the circuit that was open, which this is not.
+    expect(screen.getByRole('heading', { name: 'Baltar 12 October' })).toBeInTheDocument()
+    expect(lapHeading(container)).toBe('Estimated lap')
+
+    const driven = () => container.querySelector('.driven-lap strong')?.textContent
+    const [minutes, seconds] = driven()!.split(':').map(Number)
+    expect(Math.abs(minutes * 60 + seconds - lapTimeS)).toBeLessThan(0.4)
+
+    // Another kart is another estimate of the same track, to hold against it.
+    const before = { lap: lapFigure(container), driven: driven() }
+    await user.selectOptions(screen.getByLabelText('Class'), 'senior')
+    await solved(() => expect(lapFigure(container)).not.toBe(before.lap))
+    expect(driven()).toBe(before.driven)
+
+    // Another shape is not the track it was driven on, until that is undone.
+    await user.click(screen.getByRole('button', { name: 'Edit track' }))
+    await user.click(screen.getByRole('button', { name: /remove last/i }))
+    expect(driven()).toBeUndefined()
+    await user.click(screen.getByRole('button', { name: /undo/i }))
+    expect(driven()).toBe(before.driven)
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
+    expect(driven()).toBeUndefined()
+  })
+
+  it('leaves the lap on screen when there is no lap in the file, and says why', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const before = lapFigure(container)
+    const pits = Array.from({ length: 60 }, (_, index) => ({
+      lat: -20 + index * 3e-5,
+      lon: -30,
+      timeS: index,
+    }))
+    await user.upload(
+      container.querySelector('input[type="file"][accept*="gpx"]') as HTMLInputElement,
+      new File([asGpx(pits)], 'pits.gpx', { type: 'application/gpx+xml' }),
+    )
+    expect(
+      await screen.findByText(/There is no full lap in this file: it ends 197 m from/),
+    ).toBeInTheDocument()
+    expect(lapFigure(container)).toBe(before)
+    expect(screen.getByLabelText('Circuit')).toHaveValue(DEFAULT_TRACK_KEY)
+  })
+})
+
+describe('on a phone', () => {
+  const inOrder = (container: HTMLElement, selectors: string[]) => {
+    const places = selectors.map((selector) => container.querySelector(selector)!)
+    return places.every(
+      (place, index) =>
+        index === 0 ||
+        !!(places[index - 1].compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING),
+    )
+  }
+  const PHONE_ORDER = ['#preset', '#workspace', '.lap-time', '.braking-table', '#track-form', '#kart-form']
+
+  it('puts the forms after the lap, closed, and turning it back loses nothing in them', async () => {
+    const turn = stubPhone()
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    expect(inOrder(container, PHONE_ORDER)).toBe(true)
+    const power = container.querySelector('#power') as HTMLInputElement
+    expect(power).not.toBeVisible()
+
+    const heading = screen.getByRole('button', { name: /^Kart and driver/ })
+    expect(heading).toHaveAttribute('aria-expanded', 'false')
+    expect(heading).toHaveTextContent('13 hp, 190 kg with driver, grip 1.05')
+    await user.click(heading)
+    expect(heading).toHaveAttribute('aria-expanded', 'true')
+    expect(power).toBeVisible()
+    await user.clear(power)
+
+    act(() => turn(false))
+    expect(inOrder(container, ['#preset', '#track-form', '#kart-form', '#workspace', '.lap-time'])).toBe(true)
+    // The same field, still empty, and still the one being typed in.
+    expect(container.querySelector('#power')).toBe(power)
+    expect(power.value).toBe('')
+    expect(container.querySelector('#track-width')).toBeVisible()
+  })
+
+  it('says what is wrong with an input, whichever form is closed over it', async () => {
+    stubPhone()
+    const { container } = renderApp()
+    fireEvent.change(container.querySelector('#power')!, { target: { value: '900' } })
+    expect(container.querySelector('.run-message')).toHaveTextContent('Power must be between 1 and 100 hp.')
+    expect(container.querySelector('.issue-list')).toBeVisible()
+    expect(container.querySelector('.issue-list')).toHaveTextContent('Power must be between 1 and 100 hp.')
+  })
+
+  it('keeps saving, opening and starting over, and puts undo beside the points', async () => {
+    stubPhone()
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    await user.click(screen.getByRole('button', { name: /^Import or edit a track/ }))
+    const form = container.querySelector('#track-form')!
+    for (const name of ['Import', 'Save', 'Restore example'])
+      expect(form).toContainElement(screen.getByRole('button', { name }))
+
+    await user.click(screen.getByRole('button', { name: 'Edit track' }))
+    const undo = screen.getByRole('button', { name: /undo/i })
+    expect(container.querySelector('.canvas-foot')).toContainElement(undo)
+    await user.click(screen.getByRole('button', { name: /remove last/i }))
+    const points = () => container.querySelectorAll('.control-point').length
+    expect(points()).toBe(PRESETS[DEFAULT_TRACK_KEY].centerline.length - 1)
+    await user.click(undo)
+    expect(points()).toBe(PRESETS[DEFAULT_TRACK_KEY].centerline.length)
+  })
+
+  it('reads out the corner that was picked, on the map', async () => {
+    stubPhone()
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const [corner] = lapCorners(solvedHere(PRESETS[DEFAULT_TRACK_KEY]).samples)
+    await user.click(screen.getByRole('button', { name: 'Show corner 1 on the map' }))
+    expect(container.querySelector('.map-readout')).toHaveTextContent(
+      `1Brake at ${Math.round(corner.brake!.distanceM)} mslowest ${Math.round(corner.apex.speedMps * 3.6)} km/h, throttle at ${Math.round(corner.throttle!.distanceM)} m`,
+    )
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+    expect(container.querySelector('.canvas-legend')).toBeNull()
   })
 })

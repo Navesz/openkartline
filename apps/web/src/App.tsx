@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import {
   Check,
   CircleAlert,
@@ -11,18 +12,20 @@ import {
   Upload,
 } from 'lucide-react'
 import { BrandMark } from './components/BrandMark'
-import { ControlPanel } from './components/ControlPanel'
+import { CircuitPicker } from './components/CircuitPicker'
+import { ControlPanel, type OpenForms } from './components/ControlPanel'
 import { GithubIcon } from './components/GithubIcon'
 import { LapCharts } from './components/LapCharts'
 import { PlaybackBar } from './components/PlaybackBar'
 import { ResultsPanel } from './components/ResultsPanel'
 import { TrackCanvas, type EditorTool } from './components/TrackCanvas'
 import { lapCorners } from './domain/corners'
-import { GPS_LIMITS, parseGpsFile } from './domain/gpx'
+import { GPS_LIMITS, parseGpsFile, type DrivenLap } from './domain/gpx'
 import { frameAtElapsed, wrapElapsed, type PlaybackRate } from './domain/playback'
 import {
   clonePoints,
   DEFAULT_KART,
+  DEFAULT_MARGIN_M,
   DEFAULT_TRACK_KEY,
   PRESETS,
   sharesLayout,
@@ -36,23 +39,44 @@ import {
   readImageFile,
   scaleFromCalibration,
 } from './domain/trackImage'
-import type { KartInput, ResultNote, TrackInput } from './domain/types'
-import { INPUT_LIMITS, validateSimulationInput } from './domain/validation'
+import type { KartInput, Point, ResultNote, TrackInput } from './domain/types'
+import { INPUT_LIMITS, validateSimulationInput, validationErrorNotes } from './domain/validation'
 import { useHistory } from './hooks/useHistory'
 import { useLap } from './hooks/useLap'
+import { usePhone } from './hooks/usePhone'
 import { useI18n } from './i18n/context'
 import { formatLapTime } from './i18n/formatNumber'
 import { LOCALES, LOCALE_LABEL } from './i18n/locales'
 import { checkApiHealth } from './services/api'
+import { addressFragment, lapFragment, readLapFragment, type SharedLap } from './services/lapLink'
 import { downloadProject, parseProject, toProject } from './services/projectFile'
 import { noteForError, notesForError } from './domain/localisedError'
-
-/** The driver's own buffer to the edge, on top of half a kart, in metres. */
-const DEFAULT_MARGIN_M = 0.15
 
 function freshPreset(key: string): TrackInput {
   const preset = PRESETS[key] ?? PRESETS[DEFAULT_TRACK_KEY]
   return { ...preset, centerline: clonePoints(preset.centerline) }
+}
+
+/** The lap in the page's address, or why it cannot be opened, or `null` when there is none. */
+function lapInAddress(): SharedLap | ResultNote[] | null {
+  try {
+    return readLapFragment(window.location.hash)
+  } catch (error) {
+    return [
+      { key: 'share.openFailed' },
+      ...notesForError(error, { key: 'share.linkDamaged' }).filter(
+        (note) => !('key' in note && note.key === 'share.openFailed'),
+      ),
+    ]
+  }
+}
+
+/** The name a track read from a file goes by: the file's, without its extension. */
+function trackNameFrom(fileName: string, otherwise: string): string {
+  const name = fileName.replace(/\.[^.]+$/, '').trim()
+  // Cut to what a project may hold, and not through the middle of a character.
+  const cut = name.slice(0, INPUT_LIMITS.projectNameMax).replace(/[\uD800-\uDBFF]$/, '')
+  return cut.trim() || otherwise
 }
 
 /** What the last action has to say, until the next edit. */
@@ -66,12 +90,20 @@ interface Notice {
    * engine's own wording -- which cannot be re-rendered.
    */
   notes: ResultNote[]
+  /** For what the screen shows anyway. A phone, short of room, leaves it out. */
+  quiet?: boolean
 }
 
 export default function App() {
   const { t, locale, setLocale } = useI18n()
-  const trackHistory = useHistory<TrackInput>(freshPreset(DEFAULT_TRACK_KEY))
+  const phone = usePhone()
+  // Read once, before anything is drawn, so that whoever opens a link sees that
+  // lap and not the example first.
+  const [opening] = useState(lapInAddress)
+  const opened = opening && !Array.isArray(opening) ? opening : null
+  const trackHistory = useHistory<TrackInput>(opened?.track ?? freshPreset(DEFAULT_TRACK_KEY))
   const track = trackHistory.value
+  const resetTrack = trackHistory.reset
   /**
    * Read off the track rather than remembered. Undo and redo move the track
    * without going through any of the loaders, so a remembered key drifted:
@@ -79,8 +111,8 @@ export default function App() {
    * over Technical's geometry.
    */
   const trackPresetKey = useMemo(() => trackPresetKeyFor(track), [track])
-  const [kart, setKart] = useState<KartInput>(DEFAULT_KART)
-  const [safetyMarginM, setSafetyMarginM] = useState(DEFAULT_MARGIN_M)
+  const [kart, setKart] = useState<KartInput>(opened?.kart ?? DEFAULT_KART)
+  const [safetyMarginM, setSafetyMarginM] = useState(opened?.safetyMarginM ?? DEFAULT_MARGIN_M)
   // The station count follows the track. A project file carries one too, and it
   // is written back, but a lap is never solved with a count nobody can see.
   const sampleCount = useMemo(() => stationCountFor(track), [track])
@@ -97,7 +129,16 @@ export default function App() {
   const [rate, setRate] = useState<PlaybackRate>(1)
   const [elapsedS, setElapsedS] = useState(0)
   const [apiAvailable, setApiAvailable] = useState(false)
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(() =>
+    Array.isArray(opening) ? { level: 'error', notes: opening } : null,
+  )
+  const [openForms, setOpenForms] = useState<OpenForms>({ track: false, kart: false })
+  /**
+   * What was driven on a track that came from a GPS file, held against the very
+   * centreline it was driven on: an edit is no longer that track, and an undo
+   * brings back both.
+   */
+  const [driven, setDriven] = useState<{ on: Point[]; lap: DrivenLap } | null>(null)
   const unmounted = useRef(false)
   /**
    * Bumped with every change that replaces the circuit rather than editing it.
@@ -258,6 +299,67 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [hasPhoto, redoEdit, undoEdit])
 
+  const openLap = useCallback(
+    (lap: SharedLap) => {
+      resetTrack(lap.track)
+      setKart(lap.kart)
+      setSafetyMarginM(lap.safetyMarginM)
+      replaced()
+      setSelectedSample(null)
+    },
+    [replaced, resetTrack],
+  )
+
+  // Another link put in the address of an open page changes the fragment and
+  // loads nothing. One that cannot be opened leaves what is on screen alone.
+  useEffect(() => {
+    const onHashChange = () => {
+      const found = lapInAddress()
+      if (!found) return
+      if (Array.isArray(found)) {
+        setNotice({ level: 'error', notes: found })
+        return
+      }
+      openLap(found)
+      setTool('view')
+      setNotice({
+        level: 'success',
+        notes: [{ key: 'share.opened', params: { name: found.track.name } }],
+        quiet: true,
+      })
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [openLap])
+
+  const fragment = useMemo(
+    () => (hasErrors ? null : lapFragment({ track, kart, safetyMarginM })),
+    [hasErrors, kart, safetyMarginM, track],
+  )
+  /**
+   * The address says what is on screen or says nothing, so that a copy of it,
+   * a reload and a bookmark never bring up another lap. A lap picked from the
+   * app's own lists is written there; anything else goes in only on request,
+   * through "Copy link", because the browser keeps what the address held.
+   */
+  useEffect(() => {
+    const { hash, pathname, search } = window.location
+    if (hash.length > 1 && hash.slice(1) === fragment) return
+    const wanted = hasErrors ? '' : addressFragment({ track, kart, safetyMarginM })
+    let ours = true
+    try {
+      ours = readLapFragment(hash) !== null
+    } catch {
+      // Ours, and broken: it describes nothing, so it goes too.
+    }
+    if (hash === (wanted && `#${wanted}`) || (!wanted && !ours)) return
+    try {
+      window.history.replaceState(window.history.state, '', `${pathname}${search}${wanted && `#${wanted}`}`)
+    } catch {
+      // Some embedded pages may not touch their address. The lap is unaffected.
+    }
+  }, [fragment, hasErrors, kart, safetyMarginM, track])
+
   const updateTrack = (patch: Partial<TrackInput>) => {
     trackHistory.set((current) => ({ ...current, ...patch }))
     setNotice(null)
@@ -294,10 +396,28 @@ export default function App() {
     trackHistory.set(photo ? { ...next, background: photo } : next)
     replaced()
     setSelectedSample(null)
-    succeed(
-      { key: 'app.statusPresetLoaded', params: { name: next.name } },
-      ...(photo ? ([{ key: 'app.statusPresetKeptImage' }] as const) : []),
-    )
+    setNotice({
+      level: 'success',
+      notes: [
+        { key: 'app.statusPresetLoaded', params: { name: next.name } },
+        ...(photo ? ([{ key: 'app.statusPresetKeptImage' }] as const) : []),
+      ],
+      quiet: !photo,
+    })
+  }
+
+  /** On a phone the table and the forms are under the map, which is where what they do shows. */
+  const showMap = () => {
+    if (phone) document.getElementById('workspace')?.scrollIntoView({ block: 'start' })
+  }
+  const showTop = () => {
+    if (phone) window.scrollTo({ top: 0 })
+  }
+  const showKartForm = () => {
+    flushSync(() => setOpenForms((current) => ({ ...current, kart: true })))
+    const heading = document.getElementById('kart-form-heading')
+    heading?.scrollIntoView({ block: 'start' })
+    heading?.focus({ preventScroll: true })
   }
 
   const exportFile = () => {
@@ -320,11 +440,8 @@ export default function App() {
     }
     try {
       const imported = parseProject(await file.text())
-      trackHistory.reset(imported.track)
-      setKart(imported.kart)
-      setSafetyMarginM(imported.settings.safetyMarginM)
-      replaced()
-      setSelectedSample(null)
+      openLap({ ...imported, safetyMarginM: imported.settings.safetyMarginM })
+      showTop()
       succeed({
         key:
           imported.track.background && imported.track.background.scaleMPerPx === undefined
@@ -388,18 +505,26 @@ export default function App() {
         // OpenStreetMap for a lap somebody drove themselves.
         const { attribution: _replaced, ...rest } = current
         void _replaced
-        return { ...rest, centerline: imported.centerline, direction: imported.direction }
+        return {
+          ...rest,
+          name: trackNameFrom(file.name, current.name),
+          centerline: imported.centerline,
+          direction: imported.direction,
+        }
       })
+      setDriven(imported.driven && { on: imported.centerline, lap: imported.driven })
       replaced()
       setSelectedSample(null)
-      succeed({
-        key: 'app.statusGpsImported',
-        params: {
-          raw: imported.pointCountRaw,
-          kept: imported.centerline.length,
-          km: (imported.lengthM / 1000).toFixed(2),
-        },
-      })
+      showTop()
+      const km = (imported.lengthM / 1000).toFixed(2)
+      succeed(
+        imported.laps > 1
+          ? { key: 'app.statusSessionImported', params: { laps: imported.laps, km } }
+          : {
+              key: 'app.statusGpsImported',
+              params: { raw: imported.pointCountRaw, kept: imported.centerline.length, km },
+            },
+      )
     } catch (error) {
       fail(noteForError(error, { key: 'app.statusGpsFailed' }))
     }
@@ -427,7 +552,8 @@ export default function App() {
         ? 'running'
         : 'success'
   const lapStatus = (): ResultNote[] => {
-    if (hasErrors) return [{ key: 'app.statusFixInputs' }]
+    // On a phone the panel that lists them may be closed, or a screen away.
+    if (hasErrors) return phone ? validationErrorNotes(issues) : [{ key: 'app.statusFixInputs' }]
     if (lap.refusal.length) return lap.refusal
     if (solving || !result) return [{ key: 'app.statusSolving' }]
     return [
@@ -438,6 +564,153 @@ export default function App() {
     ]
   }
   const message = notice ? [...notice.notes, ...lap.refusal] : lapStatus()
+  /** Nothing that a phone has to make room for: the lap itself is right there. */
+  const quiet = status === 'success' && (!notice || notice.quiet === true)
+
+  const projectFile = (
+    <>
+      <button onClick={() => fileInput.current?.click()}>
+        <Upload size={16} />
+        <span>{t('app.import')}</span>
+      </button>
+      <button onClick={exportFile}>
+        <Save size={16} />
+        <span>{t('app.save')}</span>
+      </button>
+    </>
+  )
+  const historyTools = (
+    <>
+      <button
+        onClick={undoEdit}
+        disabled={!trackHistory.canUndo}
+        title={t('app.undo')}
+        aria-label={t('app.undo')}
+      >
+        <Undo2 size={16} />
+      </button>
+      <button
+        onClick={redoEdit}
+        disabled={!trackHistory.canRedo}
+        title={t('app.redo')}
+        aria-label={t('app.redo')}
+      >
+        <Redo2 size={16} />
+      </button>
+    </>
+  )
+
+  const forms = (
+    <ControlPanel
+      key="forms"
+      track={track}
+      kart={kart}
+      safetyMarginM={safetyMarginM}
+      issues={issues}
+      onTrack={updateTrack}
+      onKart={updateKart}
+      onSafetyMargin={updateMargin}
+      onPointChange={(index, point) =>
+        updateTrack({
+          centerline: track.centerline.map((candidate, candidateIndex) =>
+            candidateIndex === index ? point : candidate,
+          ),
+        })
+      }
+      onPointRemove={(index) =>
+        updateTrack({
+          centerline: track.centerline.filter((_, candidateIndex) => candidateIndex !== index),
+        })
+      }
+      onImageFile={importBackgroundImage}
+      onRemoveImage={removeBackgroundImage}
+      onGpsFile={(file) => void importGpsFile(file)}
+      onCalibrate={applyCalibration}
+      open={openForms}
+      onOpen={setOpenForms}
+      projectTools={
+        phone && (
+          <div className="project-file">
+            <span className="field-label">{t('panel.projectFile')}</span>
+            <div className="import-tools-row">{projectFile}</div>
+            <button className="link-button" onClick={reset}>
+              {t('app.restoreExample')}
+            </button>
+          </div>
+        )
+      }
+    />
+  )
+  const lapView = (
+    <div key="lap" className="visual-workspace">
+      <TrackCanvas
+        track={track}
+        result={result}
+        corners={corners}
+        lineFits={lap.onThisRoad}
+        selectedSample={safeSelectedSample}
+        tool={tool}
+        fitRequest={replacement}
+        playbackEnabled={playbackEnabled}
+        playbackFrame={playbackFrame}
+        onPlaybackToggle={() => {
+          // State updaters must stay pure: StrictMode runs them twice, so
+          // driving the other three pieces of playback state from inside
+          // one would fire their side effects twice as well.
+          const next = !playbackEnabled
+          setPlaybackEnabled(next)
+          setPlaying(next)
+          if (!next) setElapsedS(0)
+        }}
+        onToolChange={setTool}
+        onPointsChange={(centerline, checkpoint = true) => {
+          trackHistory.set((current) => ({ ...current, centerline }), checkpoint)
+          setNotice(null)
+        }}
+        onSelectedSample={selectSample}
+        onCalibrate={applyCalibration}
+        historyTools={historyTools}
+      />
+      {playbackFrame && result && (
+        <PlaybackBar
+          frame={playbackFrame}
+          lapTimeS={result.lapTimeS}
+          playing={playing}
+          rate={rate}
+          onPlayingChange={setPlaying}
+          onRateChange={setRate}
+          onSeek={(next) => setElapsedS(wrapElapsed(next, result.lapTimeS))}
+        />
+      )}
+      {result && (
+        <LapCharts
+          result={result}
+          corners={corners}
+          selectedSample={safeSelectedSample}
+          cursor={cursor}
+          onSelectedSample={(index) => (playbackEnabled ? undefined : selectSample(index))}
+        />
+      )}
+    </div>
+  )
+  const results = (
+    <ResultsPanel
+      key="results"
+      track={track}
+      kart={lap.kart}
+      result={result}
+      corners={corners}
+      current={lap.current}
+      selectedSample={safeSelectedSample}
+      onSelect={(index) => {
+        selectSample(index)
+        showMap()
+      }}
+      driven={driven?.on === track.centerline ? driven.lap : null}
+      link={fragment === null ? null : `${window.location.origin}${window.location.pathname}#${fragment}`}
+      onChangeKart={phone ? showKartForm : undefined}
+    />
+  )
 
   return (
     <div className="app-shell">
@@ -472,10 +745,7 @@ export default function App() {
               </button>
             ))}
           </div>
-          <button onClick={() => fileInput.current?.click()}>
-            <Upload size={16} />
-            <span>{t('app.import')}</span>
-          </button>
+          {!phone && projectFile}
           <input
             ref={fileInput}
             type="file"
@@ -487,10 +757,6 @@ export default function App() {
             aria-label={t('app.importProjectAria')}
             onChange={importFile}
           />
-          <button onClick={exportFile}>
-            <Save size={16} />
-            <span>{t('app.save')}</span>
-          </button>
           <a
             href="https://github.com/Navesz/openkartline"
             target="_blank"
@@ -512,7 +778,7 @@ export default function App() {
           {/* The live region is the message alone. Wrapping the whole bar would
               include the button, whose appearance a screen reader would then
               announce in place of the result. */}
-          <div className={`run-bar ${status}`}>
+          <div className={`run-bar ${status}${quiet ? ' quiet' : ''}`}>
             <span className="run-message" role="status" aria-live="polite">
               {status === 'running' ? (
                 <LoaderCircle className="spin" size={16} />
@@ -533,114 +799,22 @@ export default function App() {
               </button>
             )}
           </div>
-          <div className="project-actions">
-            <button
-              onClick={undoEdit}
-              disabled={!trackHistory.canUndo}
-              title={t('app.undo')}
-              aria-label={t('app.undo')}
-            >
-              <Undo2 size={16} />
-            </button>
-            <button
-              onClick={redoEdit}
-              disabled={!trackHistory.canRedo}
-              title={t('app.redo')}
-              aria-label={t('app.redo')}
-            >
-              <Redo2 size={16} />
-            </button>
-            <button onClick={reset} title={t('app.restoreExample')} aria-label={t('app.restoreExample')}>
-              <RotateCcw size={16} />
-            </button>
-          </div>
+          {!phone && (
+            <div className="project-actions">
+              {historyTools}
+              <button onClick={reset} title={t('app.restoreExample')} aria-label={t('app.restoreExample')}>
+                <RotateCcw size={16} />
+              </button>
+            </div>
+          )}
         </div>
+        {/* The forms come first on a desktop, beside the map, and last on a
+            phone, under everything else. Moved in the document and not only by
+            the stylesheet, so that Tab and a screen reader go the same way as
+            the eye. The keys keep it one tree: turning a phone loses nothing. */}
         <div className="workspace-grid">
-          <ControlPanel
-            track={track}
-            kart={kart}
-            safetyMarginM={safetyMarginM}
-            issues={issues}
-            onTrack={updateTrack}
-            onKart={updateKart}
-            onSafetyMargin={updateMargin}
-            onPreset={selectPreset}
-            onPointChange={(index, point) =>
-              updateTrack({
-                centerline: track.centerline.map((candidate, candidateIndex) =>
-                  candidateIndex === index ? point : candidate,
-                ),
-              })
-            }
-            onPointRemove={(index) =>
-              updateTrack({
-                centerline: track.centerline.filter((_, candidateIndex) => candidateIndex !== index),
-              })
-            }
-            onImageFile={importBackgroundImage}
-            onRemoveImage={removeBackgroundImage}
-            trackPresetKey={trackPresetKey}
-            onGpsFile={(file) => void importGpsFile(file)}
-            onCalibrate={applyCalibration}
-          />
-          <div className="visual-workspace">
-            <TrackCanvas
-              track={track}
-              result={result}
-              corners={corners}
-              lineFits={lap.onThisRoad}
-              selectedSample={safeSelectedSample}
-              tool={tool}
-              fitRequest={replacement}
-              playbackEnabled={playbackEnabled}
-              playbackFrame={playbackFrame}
-              onPlaybackToggle={() => {
-                // State updaters must stay pure: StrictMode runs them twice, so
-                // driving the other three pieces of playback state from inside
-                // one would fire their side effects twice as well.
-                const next = !playbackEnabled
-                setPlaybackEnabled(next)
-                setPlaying(next)
-                if (!next) setElapsedS(0)
-              }}
-              onToolChange={setTool}
-              onPointsChange={(centerline, checkpoint = true) => {
-                trackHistory.set((current) => ({ ...current, centerline }), checkpoint)
-                setNotice(null)
-              }}
-              onSelectedSample={selectSample}
-              onCalibrate={applyCalibration}
-            />
-            {playbackFrame && result && (
-              <PlaybackBar
-                frame={playbackFrame}
-                lapTimeS={result.lapTimeS}
-                playing={playing}
-                rate={rate}
-                onPlayingChange={setPlaying}
-                onRateChange={setRate}
-                onSeek={(next) => setElapsedS(wrapElapsed(next, result.lapTimeS))}
-              />
-            )}
-            {result && (
-              <LapCharts
-                result={result}
-                corners={corners}
-                selectedSample={safeSelectedSample}
-                cursor={cursor}
-                onSelectedSample={(index) => (playbackEnabled ? undefined : selectSample(index))}
-              />
-            )}
-          </div>
-          <ResultsPanel
-            track={track}
-            kart={lap.kart}
-            result={result}
-            corners={corners}
-            current={lap.current}
-            selectedSample={safeSelectedSample}
-            onSelect={selectSample}
-          />
+          <CircuitPicker track={track} trackPresetKey={trackPresetKey} onPreset={selectPreset} />
+          {phone ? [lapView, results, forms] : [forms, lapView, results]}
         </div>
       </main>
       <footer>

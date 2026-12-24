@@ -22,6 +22,23 @@ export const results = defineMessages({
     en: '{power} hp, {mass} kg with driver, grip {grip}',
     'pt-BR': '{power} hp, {mass} kg com piloto, aderência {grip}',
   },
+  'results.changeKart': { en: 'Change', 'pt-BR': 'Trocar' },
+  'results.drivenBest': { en: 'Your best of {laps} laps', 'pt-BR': 'Sua melhor de {laps} voltas' },
+  'results.drivenLap': { en: 'Your lap', 'pt-BR': 'Sua volta' },
+  'results.drivenSlower': {
+    en: '{gap} s slower than the estimate',
+    'pt-BR': '{gap} s mais lenta que a estimativa',
+  },
+  'results.drivenFaster': {
+    en: '{gap} s faster than the estimate',
+    'pt-BR': '{gap} s mais rápida que a estimativa',
+  },
+  'results.drivenSame': { en: 'the same as the estimate', 'pt-BR': 'igual à estimativa' },
+  'results.drivenNote': {
+    en: 'Timed by the clock in your GPS file, to about a tenth or two. The estimate takes the path you drove as the middle of the track.',
+    'pt-BR':
+      'Medida pelo relógio do seu arquivo de GPS, com precisão de um ou dois décimos. A estimativa usa o caminho que você fez como o meio da pista.',
+  },
   'results.trackLength': { en: 'Length', 'pt-BR': 'Extensão' },
   'results.maxSpeed': { en: 'Fastest', 'pt-BR': 'Máxima' },
   'results.minSpeed': { en: 'Slowest', 'pt-BR': 'Mínima' },

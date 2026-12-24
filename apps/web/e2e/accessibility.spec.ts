@@ -103,7 +103,7 @@ test('a refused copy, an open section and the editing tools have no accessibilit
   await page.evaluate(() => {
     navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))
   })
-  await page.getByRole('button', { name: 'Copy' }).click()
+  await page.getByRole('button', { name: 'Copy', exact: true }).click()
   await expect(page.getByText(/Nothing was copied/)).toBeVisible()
   await page.getByText('How this lap was solved').click()
   await page.getByText('Grip, brakes and margin').click()
@@ -112,6 +112,23 @@ test('a refused copy, an open section and the editing tools have no accessibilit
 
   const results = await analyse(page).analyze()
   expect(results.violations).toEqual([])
+})
+
+test('the phone layout has no accessibility violations, closed, open, or with a corner picked', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  await expect(page.locator('.lap-figure strong')).toBeVisible()
+  expect((await analyse(page).analyze()).violations).toEqual([])
+
+  await page.locator('.corner-marker').first().click()
+  await expect(page.locator('.map-readout')).toBeVisible()
+  await page.getByRole('button', { name: /Import or edit a track/ }).click()
+  await page.getByRole('button', { name: /Kart and driver/ }).click()
+  await page.locator('#power').fill('900')
+  await expect(page.locator('.run-bar.error')).toBeVisible()
+  expect((await analyse(page).analyze()).violations).toEqual([])
 })
 
 test('the image calibration overlay has no accessibility violations', async ({ page }) => {

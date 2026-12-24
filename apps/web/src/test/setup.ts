@@ -4,6 +4,11 @@ import { afterEach } from 'vitest'
 
 afterEach(cleanup)
 
+// The app writes the circuit on screen into the address and opens the one it
+// finds there, so a test that picks a circuit would choose what the next one
+// starts on.
+afterEach(() => window.history.replaceState(null, '', '/'))
+
 Object.defineProperty(URL, 'createObjectURL', { value: () => 'blob:openkartline-test', configurable: true })
 Object.defineProperty(URL, 'revokeObjectURL', { value: () => undefined, configurable: true })
 

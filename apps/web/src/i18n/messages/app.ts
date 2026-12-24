@@ -131,6 +131,11 @@ export const app = defineMessages({
     en: 'GPS imported: {raw} points → {kept} control points, {km} km. Review the track width.',
     'pt-BR': 'GPS importado: {raw} pontos → {kept} de controle, {km} km. Revise a largura da pista.',
   },
+  'app.statusSessionImported': {
+    en: '{laps} complete laps found in the GPS file. The track is one of them, {km} km. Review the track width.',
+    'pt-BR':
+      '{laps} voltas completas encontradas no arquivo de GPS. A pista é uma delas, {km} km. Revise a largura da pista.',
+  },
   'app.statusGpsFailed': {
     en: 'The GPS file could not be imported.',
     'pt-BR': 'Não foi possível importar o GPS.',

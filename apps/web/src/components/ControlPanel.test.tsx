@@ -7,6 +7,7 @@ import type { KartInput, Point, TrackInput, ValidationIssue } from '../domain/ty
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useI18n } from '../i18n/context'
 import { LocalisedError } from '../domain/localisedError'
+import { CircuitPicker } from './CircuitPicker'
 import { ControlPanel } from './ControlPanel'
 
 /*
@@ -18,6 +19,9 @@ import { ControlPanel } from './ControlPanel'
  * the shape somebody tidies away as noise, so the number is written down.
  */
 beforeEach(() => localStorage.clear())
+
+/** Which only a phone reads: anywhere else the forms are always there. */
+const CLOSED = { track: false, kart: false }
 
 const BACKGROUND = {
   imageDataUrl: 'data:image/jpeg;base64,/9j/',
@@ -37,7 +41,6 @@ function renderPanel(
     onTrack: vi.fn(),
     onKart: vi.fn(),
     onSafetyMargin: vi.fn(),
-    onPreset: vi.fn(),
     onPointChange: vi.fn(),
     onPointRemove: vi.fn(),
     onImageFile: vi.fn(),
@@ -45,19 +48,26 @@ function renderPanel(
     onGpsFile: vi.fn(),
     onCalibrate: vi.fn(),
   }
+  const onPreset = vi.fn()
   const { container } = render(
     <I18nProvider>
+      <CircuitPicker
+        track={overrides.track ?? PRESETS.oval}
+        trackPresetKey={overrides.trackPresetKey ?? 'technical'}
+        onPreset={onPreset}
+      />
       <ControlPanel
         track={overrides.track ?? PRESETS.oval}
         kart={overrides.kart ?? DEFAULT_KART}
         safetyMarginM={0.5}
         issues={overrides.issues ?? []}
-        trackPresetKey={overrides.trackPresetKey ?? 'technical'}
+        open={CLOSED}
+        onOpen={vi.fn()}
         {...spies}
       />
     </I18nProvider>,
   )
-  return { ...spies, container }
+  return { ...spies, onPreset, container }
 }
 
 /** Opening the editor is the first step of every test that uses it. */
@@ -126,13 +136,13 @@ describe('ControlPanel accessibility', () => {
           onTrack={vi.fn()}
           onKart={vi.fn()}
           onSafetyMargin={vi.fn()}
-          onPreset={vi.fn()}
           onPointChange={vi.fn()}
           onPointRemove={vi.fn()}
           onImageFile={vi.fn()}
           onRemoveImage={vi.fn()}
           onGpsFile={vi.fn()}
-          trackPresetKey="technical"
+          open={CLOSED}
+          onOpen={vi.fn()}
           onCalibrate={() => {
             throw new LocalisedError({ key: 'imports.calibrationPointsTooClose' })
           }}
@@ -169,13 +179,13 @@ describe('ControlPanel accessibility', () => {
             onTrack={vi.fn()}
             onKart={vi.fn()}
             onSafetyMargin={vi.fn()}
-            onPreset={vi.fn()}
             onPointChange={vi.fn()}
             onPointRemove={vi.fn()}
             onImageFile={vi.fn()}
             onRemoveImage={vi.fn()}
             onGpsFile={vi.fn()}
-            trackPresetKey="technical"
+            open={CLOSED}
+            onOpen={vi.fn()}
             onCalibrate={() => {
               throw new LocalisedError({ key: 'imports.calibrationPointsTooClose' })
             }}
@@ -363,11 +373,11 @@ function TrackOwner({
         kart={DEFAULT_KART}
         safetyMarginM={0.5}
         issues={[]}
-        trackPresetKey=""
+        open={CLOSED}
+        onOpen={vi.fn()}
         onTrack={vi.fn()}
         onKart={vi.fn()}
         onSafetyMargin={vi.fn()}
-        onPreset={vi.fn()}
         onPointChange={vi.fn()}
         onImageFile={vi.fn()}
         onRemoveImage={vi.fn()}
@@ -712,11 +722,11 @@ describe('notes that were written elsewhere', () => {
             kart={DEFAULT_KART}
             safetyMarginM={0.5}
             issues={[{ level: 'error', note: { key: 'validation.backgroundUncalibrated' } }]}
-            trackPresetKey="oval"
+            open={CLOSED}
+            onOpen={vi.fn()}
             onTrack={vi.fn()}
             onKart={vi.fn()}
             onSafetyMargin={vi.fn()}
-            onPreset={vi.fn()}
             onPointChange={vi.fn()}
             onPointRemove={vi.fn()}
             onImageFile={vi.fn()}
@@ -755,11 +765,11 @@ describe('notes that were written elsewhere', () => {
           kart={DEFAULT_KART}
           safetyMarginM={0.5}
           issues={[]}
-          trackPresetKey="technical"
+          open={CLOSED}
+          onOpen={vi.fn()}
           onTrack={vi.fn()}
           onKart={vi.fn()}
           onSafetyMargin={vi.fn()}
-          onPreset={vi.fn()}
           onPointChange={vi.fn()}
           onPointRemove={vi.fn()}
           onImageFile={vi.fn()}

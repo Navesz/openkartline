@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, MapPin, Trash2 } from 'lucide-react'
-import { KART_PRESETS, PRESETS, REAL_TRACK_KEYS, kartPresetKeyFor, toKartInput } from '../domain/presets'
+import { KART_PRESETS, kartPresetKeyFor, toKartInput } from '../domain/presets'
 import type { KartInput, Point, ResultNote, TrackInput, ValidationIssue } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
 import { noteForError } from '../domain/localisedError'
+import { usePhone } from '../hooks/usePhone'
 import { useI18n } from '../i18n/context'
+import { kartLine } from './lapSummary'
 
 interface NumberFieldProps {
   id: string
@@ -57,15 +59,65 @@ interface ControlPanelProps {
   onTrack: (patch: Partial<TrackInput>) => void
   onKart: (patch: Partial<KartInput>) => void
   onSafetyMargin: (safetyMarginM: number) => void
-  onPreset: (key: string) => void
   onPointChange: (index: number, point: Point) => void
   onPointRemove: (index: number) => void
   onImageFile: (file: File) => void
   onRemoveImage: () => void
   onGpsFile: (file: File) => void
   onCalibrate: (pixelDistance: number, realMeters: number) => void
-  /** Which preset the track currently is, or `''` when it came from a file. */
-  trackPresetKey: string
+  /** Which of the two forms are open on a phone, where they start closed. */
+  open: OpenForms
+  onOpen: (open: OpenForms) => void
+  /** Opening, saving and starting over, which have no room in a phone's header. */
+  projectTools?: ReactNode
+}
+
+export interface OpenForms {
+  track: boolean
+  kart: boolean
+}
+
+interface FormSectionProps {
+  id: string
+  /** The heading of the closed form, on a phone. */
+  heading: string
+  /** What the form holds, in a few figures, so that it need not be opened to see them. */
+  digest: string
+  /** Whether a desktop shows the heading too. */
+  headed: boolean
+  open: boolean
+  onOpen: (open: boolean) => void
+  children: ReactNode
+}
+
+/**
+ * A form that is always there on a desktop, and behind its heading on a phone.
+ *
+ * One tree for both, so that turning a phone on its side loses neither what is
+ * open nor a figure half typed.
+ */
+function FormSection({ id, heading, digest, headed, open, onOpen, children }: FormSectionProps) {
+  const phone = usePhone()
+  return (
+    <section className="panel-section" aria-labelledby={phone || headed ? `${id}-heading` : undefined}>
+      {phone ? (
+        <h2 className="form-heading">
+          <button id={`${id}-heading`} aria-expanded={open} aria-controls={id} onClick={() => onOpen(!open)}>
+            <span>
+              {heading}
+              <small>{digest}</small>
+            </span>
+            <ChevronDown size={18} />
+          </button>
+        </h2>
+      ) : (
+        headed && <h2 id={`${id}-heading`}>{heading}</h2>
+      )}
+      <div id={id} hidden={phone && !open}>
+        {children}
+      </div>
+    </section>
+  )
 }
 
 /**
@@ -142,14 +194,15 @@ export function ControlPanel({
   onTrack,
   onKart,
   onSafetyMargin,
-  onPreset,
   onPointChange,
   onPointRemove,
   onImageFile,
   onRemoveImage,
   onGpsFile,
   onCalibrate,
-  trackPresetKey,
+  open,
+  onOpen,
+  projectTools,
 }: ControlPanelProps) {
   const { t, n } = useI18n()
   const [pointIndex, setPointIndex] = useState(0)
@@ -178,46 +231,16 @@ export function ControlPanel({
 
   return (
     <aside className="control-panel" aria-label={t('panel.ariaConfig')}>
-      <section className="panel-section">
-        <h2>{t('panel.trackHeading')}</h2>
-        <label className="field" htmlFor="preset">
-          <span className="field-label">{t('panel.startFromExample')}</span>
-          <span className="select-wrap">
-            <select id="preset" value={trackPresetKey} onChange={(event) => onPreset(event.target.value)}>
-              {/* Reachable whenever the track is not a preset: imported,
-                  traced from GPS, or edited away from one. Naming a preset in
-                  any of those cases would be a lie. */}
-              {trackPresetKey === '' && (
-                <option value="" disabled>
-                  {t('panel.trackCustom')}
-                </option>
-              )}
-              <optgroup label={t('panel.realGroup')}>
-                {/* Rendered from the presets rather than retyped. These are
-                    proper nouns, identical in every locale, so a second copy
-                    buys nothing and can drift -- the option for Volta Redonda
-                    already read "Kartódromo Int." while the track it selects
-                    was named "Kartódromo Internacional". */}
-                {REAL_TRACK_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {PRESETS[key].name}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={t('panel.syntheticGroup')}>
-                <option value="technical">{t('panel.trackAurora')}</option>
-                <option value="oval">{t('panel.trackOval')}</option>
-                <option value="hairpin">{t('panel.trackHairpin')}</option>
-              </optgroup>
-            </select>
-            <ChevronDown size={15} />
-          </span>
-        </label>
-        {track.attribution && (
-          <p className="track-attribution">
-            {t('panel.trackAttribution', { attribution: track.attribution })}
-          </p>
-        )}
+      <FormSection
+        id="track-form"
+        heading={t('panel.trackForm')}
+        digest={`${n(track.widthM, Number.isInteger(track.widthM) ? 0 : 1)} m · ${t(
+          track.direction === 'clockwise' ? 'panel.clockwise' : 'panel.counterclockwise',
+        )}`}
+        headed={false}
+        open={open.track}
+        onOpen={(track) => onOpen({ ...open, track })}
+      >
         <div className="import-tools">
           <span className="field-label">{t('panel.traceFromReal')}</span>
           <div className="import-tools-row">
@@ -386,21 +409,30 @@ export function ControlPanel({
             </button>
           </details>
         )}
-        {/* Mounted unconditionally: a live region that appears at the same
-            moment as its content has nothing to compare against, so the first
-            validation error was never announced. Geometry-level issues have no
-            field to attach to, which is why they need this region at all. */}
-        <div className="issue-list" role="status" aria-live="polite">
-          {issues.map((issue, index) => (
-            <p className={issue.level} key={`${JSON.stringify(issue.note)}-${index}`}>
-              {'key' in issue.note ? t(issue.note.key, issue.note.params) : issue.note.text}
-            </p>
-          ))}
-        </div>
-      </section>
+        {projectTools}
+      </FormSection>
 
-      <section className="panel-section kart-section">
-        <h2>{t('panel.kartHeading')}</h2>
+      {/* Mounted unconditionally: a live region that appears at the same
+          moment as its content has nothing to compare against, so the first
+          validation error was never announced. Geometry-level issues have no
+          field to attach to, which is why they need this region at all.
+          Between the forms and not in one, so that neither can hide it. */}
+      <div className="issue-list" role="status" aria-live="polite">
+        {issues.map((issue, index) => (
+          <p className={issue.level} key={`${JSON.stringify(issue.note)}-${index}`}>
+            {'key' in issue.note ? t(issue.note.key, issue.note.params) : issue.note.text}
+          </p>
+        ))}
+      </div>
+
+      <FormSection
+        id="kart-form"
+        heading={t('panel.kartHeading')}
+        digest={kartLine(kart, t, n)}
+        headed
+        open={open.kart}
+        onOpen={(kart) => onOpen({ ...open, kart })}
+      >
         <label className="field" htmlFor="kart-preset">
           <span className="field-label">{t('panel.category')}</span>
           <span className="select-wrap">
@@ -507,7 +539,7 @@ export function ControlPanel({
           <span>{t('panel.totalMass')}</span>
           <strong>{kart.kartMassKg + kart.driverMassKg} kg</strong>
         </div>
-      </section>
+      </FormSection>
     </aside>
   )
 }

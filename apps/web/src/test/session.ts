@@ -66,7 +66,8 @@ export function drivenSession(
   /** Where the kart is some time into the lap, moved sideways. */
   const onTrack = (timeS: number, sidewaysM: number) => {
     const time = ((timeS % lapTimeS) + lapTimeS) % lapTimeS
-    const index = samples.findLastIndex((sample) => sample.elapsedS <= time)
+    const later = samples.findIndex((sample) => sample.elapsedS > time)
+    const index = (later < 0 ? samples.length : later) - 1
     const from = samples[index]
     const to = samples[(index + 1) % samples.length]
     const span = (index === samples.length - 1 ? lapTimeS : to.elapsedS) - from.elapsedS

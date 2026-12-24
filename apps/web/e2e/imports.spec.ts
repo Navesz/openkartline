@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { PRESETS } from '../src/domain/presets'
+import { asGpx, drivenSession } from '../src/test/session'
 import { TRACK_PNG } from './fixtures'
 
 const GPX_LAP = `<?xml version="1.0"?>
@@ -79,4 +81,26 @@ test('imports a GPX lap as a editable centerline', async ({ page }) => {
   await expect(page.locator('.lap-figure strong')).not.toHaveText('0:53.19')
   // The credit belonged to the shape the trace replaced.
   await expect(page.getByText(/OpenStreetMap contributors/)).toBeHidden()
+})
+
+test('imports a whole session, pits and all, as one lap beside the best one driven', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.abort())
+  await page.goto('./')
+  const { points, lapTimeS } = drivenSession(PRESETS.casteloBranco, { laps: 8 })
+  await page.getByLabel('Import GPS track').setInputFiles({
+    name: 'Castelo, second session.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(asGpx(points)),
+  })
+  await expect(page.getByText(/^8 complete laps found in the GPS file/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Castelo, second session' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Estimated lap' })).toBeVisible()
+  // The warning for a line that leaves the track, which kinks in the shape bring on.
+  await expect(page.locator('.urgent-notes')).toHaveCount(0)
+
+  await expect(page.getByRole('heading', { name: 'Your best of 8 laps' })).toBeVisible()
+  const [minutes, seconds] = (await page.locator('.driven-lap strong').textContent())!.split(':').map(Number)
+  expect(Math.abs(minutes * 60 + seconds - lapTimeS)).toBeLessThan(0.4)
+  const length = (await page.locator('.lap-stats dd').first().textContent())!.replace(/[^\d]/g, '')
+  expect(Math.abs(Number(length) / 1198 - 1)).toBeLessThan(0.02)
 })

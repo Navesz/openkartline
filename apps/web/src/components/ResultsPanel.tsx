@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Copy, Printer, TriangleAlert } from 'lucide-react'
+import { ChevronDown, Copy, Link, Printer, Share2, TriangleAlert } from 'lucide-react'
 import { cornerAt, type LapCorner, type LapPoint } from '../domain/corners'
+import type { DrivenLap } from '../domain/gpx'
 import type { KartInput, ResultNote, SimulationResult, TrackInput } from '../domain/types'
+import { useCopy } from '../hooks/useCopy'
+import { usePhone } from '../hooks/usePhone'
 import { useI18n } from '../i18n/context'
 import { formatLapTime } from '../i18n/formatNumber'
 import type { MessageKey } from '../i18n/messages'
@@ -15,6 +17,12 @@ interface ResultsPanelProps {
   corners: LapCorner[]
   /** Whether the lap on screen answers the inputs on screen. */
   current: boolean
+  /** What was driven here, when the track on screen came off a GPS file with a clock in it. */
+  driven: DrivenLap | null
+  /** The address that opens this track with this kart, or `null` while they cannot be opened. */
+  link: string | null
+  /** Goes to the form for the kart. Only given on a phone, where that is at the end of the page. */
+  onChangeKart?: () => void
   selectedSample: number | null
   onSelect: (sampleIndex: number) => void
 }
@@ -30,15 +38,15 @@ const URGENT: ReadonlySet<MessageKey> = new Set<MessageKey>([
 ])
 const isUrgent = (note: ResultNote) => 'key' in note && URGENT.has(note.key)
 
-/** How long the button says "Copied", in milliseconds. */
-const COPIED_MS = 2500
-
 export function ResultsPanel({
   track,
   kart,
   result,
   corners,
   current,
+  driven,
+  link,
+  onChangeKart,
   selectedSample,
   onSelect,
 }: ResultsPanelProps) {
@@ -75,7 +83,15 @@ export function ResultsPanel({
           <span className="line-kind">{t('results.smoothBaseline')}</span>
         </p>
         <p className="line-note">{t('results.baselineNote')}</p>
+        {onChangeKart && (
+          <button className="kart-jump" onClick={onChangeKart}>
+            <span>{kartLine(kart, t, n)}</span>
+            <span>{t('results.changeKart')}</span>
+          </button>
+        )}
         <p className="kart-line">{kartLine(kart, t, n)}</p>
+        {driven && <DrivenNote driven={driven} estimatedS={result.lapTimeS} />}
+        <ShareLink link={link} name={track.name} />
         <dl className="lap-stats">
           <div>
             <dt>{t('results.trackLength')}</dt>
@@ -134,7 +150,7 @@ export function ResultsPanel({
                         aria-label={t('results.showCorner', { number: corner.number })}
                         aria-pressed={corner.number === active?.number}
                       >
-                        {corner.number}
+                        <span className="corner-number">{corner.number}</span>
                       </button>
                     </th>
                     <td className="brake">{corner.brake ? metres(corner.brake) : t('results.liftOnly')}</td>
@@ -185,52 +201,87 @@ export function ResultsPanel({
 }
 
 /**
+ * The lap somebody really drove, beside the one the model thinks they could.
+ * To the tenth: a file of positions does not time a lap any better.
+ */
+function DrivenNote({ driven, estimatedS }: { driven: DrivenLap; estimatedS: number }) {
+  const { t, n } = useI18n()
+  const gapS = Math.round((driven.timeS - estimatedS) * 10) / 10
+  return (
+    <div className="driven-lap">
+      <h3>{driven.laps > 1 ? t('results.drivenBest', { laps: driven.laps }) : t('results.drivenLap')}</h3>
+      <p>
+        <strong>{formatLapTime(driven.timeS, 1)}</strong>
+        <span>
+          {gapS === 0
+            ? t('results.drivenSame')
+            : t(gapS > 0 ? 'results.drivenSlower' : 'results.drivenFaster', { gap: n(Math.abs(gapS), 1) })}
+        </span>
+      </p>
+      <p className="line-note">{t('results.drivenNote')}</p>
+    </div>
+  )
+}
+
+/**
+ * The lap as an address. A phone has a sheet of its own to send it from, and
+ * copying is one of the things on that sheet.
+ */
+function ShareLink({ link, name }: { link: string | null; name: string }) {
+  const { t } = useI18n()
+  const phone = usePhone()
+  const { state, copy, fallback } = useCopy(link ?? '')
+  const sends = phone && typeof navigator.share === 'function'
+
+  const send = async () => {
+    try {
+      await navigator.share({ title: name, url: link! })
+    } catch (error) {
+      // Closing the sheet is an answer. Anything else leaves the link unsent.
+      if (!(error instanceof DOMException && error.name === 'AbortError')) await copy()
+    }
+  }
+
+  return (
+    <div className="share">
+      <button onClick={() => void (sends ? send() : copy())} disabled={link === null}>
+        {sends ? <Share2 size={16} /> : <Link size={16} />}
+        {state === 'copied' ? t('share.copied') : t(sends ? 'share.send' : 'share.copyLink')}
+      </button>
+      {/* Mounted before it has anything to say, or nothing is announced. */}
+      <p role="status" className={state === 'refused' ? 'copy-failed' : 'visually-hidden'}>
+        {state === 'copied' ? t('share.copyDone') : state === 'refused' ? t('share.copyFailed') : ''}
+      </p>
+      {state === 'refused' && (
+        <textarea ref={fallback} readOnly rows={3} value={link ?? ''} aria-label={t('share.linkAria')} />
+      )}
+    </div>
+  )
+}
+
+/**
  * Copy and print: the two ways the table leaves the screen. Off while the lap
  * belongs to earlier inputs, because on paper nothing says it is out of date.
  */
 function TakeAway({ text, disabled }: { text: string; disabled: boolean }) {
   const { t } = useI18n()
-  const [outcome, setOutcome] = useState<{ text: string; copied: boolean } | null>(null)
-  const fallback = useRef<HTMLTextAreaElement>(null)
-  // What was copied, or refused, is a particular lap. The next one starts over.
-  const shown = outcome?.text === text ? outcome : null
-
-  useEffect(() => {
-    if (!shown) return
-    if (!shown.copied) {
-      fallback.current?.focus()
-      fallback.current?.select()
-      return
-    }
-    const timer = window.setTimeout(() => setOutcome(null), COPIED_MS)
-    return () => window.clearTimeout(timer)
-  }, [shown])
-
-  const copy = async () => {
-    try {
-      // Absent outside a secure context, which throws here like a refusal does.
-      await navigator.clipboard.writeText(text)
-      setOutcome({ text, copied: true })
-    } catch {
-      setOutcome({ text, copied: false })
-    }
-  }
+  const { state, copy, fallback } = useCopy(text)
 
   return (
     <div className="take-away">
       <div className="take-away-buttons">
         <button onClick={() => void copy()} disabled={disabled}>
-          <Copy size={16} /> {shown?.copied ? t('results.copied') : t('results.copy')}
+          <Copy size={16} /> {state === 'copied' ? t('results.copied') : t('results.copy')}
         </button>
         <button onClick={() => window.print()} disabled={disabled}>
           <Printer size={16} /> {t('results.print')}
         </button>
       </div>
       {/* Mounted before it has anything to say, or nothing is announced. */}
-      <p role="status" className={shown?.copied === false ? 'copy-failed' : 'visually-hidden'}>
-        {shown ? t(shown.copied ? 'results.copyDone' : 'results.copyFailed') : ''}
+      <p role="status" className={state === 'refused' ? 'copy-failed' : 'visually-hidden'}>
+        {state ? t(state === 'copied' ? 'results.copyDone' : 'results.copyFailed') : ''}
       </p>
-      {shown?.copied === false && (
+      {state === 'refused' && (
         <textarea ref={fallback} readOnly rows={8} value={text} aria-label={t('results.copyTextAria')} />
       )}
     </div>

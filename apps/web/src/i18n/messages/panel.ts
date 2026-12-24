@@ -3,6 +3,9 @@ import { defineMessages } from '../locales'
 export const panel = defineMessages({
   'panel.ariaConfig': { en: 'Simulation configuration', 'pt-BR': 'Configuração da simulação' },
   'panel.trackHeading': { en: 'Track', 'pt-BR': 'Pista' },
+  // What the form is for, on a phone, where it is closed until it is asked for.
+  'panel.trackForm': { en: 'Import or edit a track', 'pt-BR': 'Importar ou editar uma pista' },
+  'panel.projectFile': { en: 'Project file', 'pt-BR': 'Arquivo do projeto' },
   'panel.startFromExample': { en: 'Circuit', 'pt-BR': 'Circuito' },
   'panel.syntheticGroup': { en: 'Made up, for testing', 'pt-BR': 'Inventadas, para testar' },
   'panel.trackAurora': { en: 'Aurora Circuit', 'pt-BR': 'Circuito Aurora' },
@@ -26,7 +29,7 @@ export const panel = defineMessages({
   'panel.metersCoordinates': { en: 'coordinates in metres', 'pt-BR': 'coordenadas em metros' },
   'panel.traceFromReal': { en: 'Or bring your own', 'pt-BR': 'Ou traga a sua' },
   'panel.trackImageButton': { en: 'Photo or map', 'pt-BR': 'Foto ou mapa' },
-  'panel.gpsButton': { en: 'GPS lap', 'pt-BR': 'Volta de GPS' },
+  'panel.gpsButton': { en: 'GPS session', 'pt-BR': 'Sessão de GPS' },
   'panel.importTrackImageAria': { en: 'Import track image', 'pt-BR': 'Importar imagem da pista' },
   'panel.importGpsAria': { en: 'Import GPS track', 'pt-BR': 'Importar trajeto GPS' },
   'panel.imageDimensions': { en: 'Image {width}×{height} px', 'pt-BR': 'Imagem {width}×{height} px' },
@@ -38,7 +41,7 @@ export const panel = defineMessages({
   // Deliberately not the canvas overlay's 'Apply scale': two buttons sharing
   // an accessible name is ambiguous for anyone navigating by name, and it
   // breaks Playwright's strict-mode locators outright.
-  'panel.trackCustom': { en: 'Custom track', 'pt-BR': 'Pista personalizada' },
+  'panel.trackCustom': { en: 'Custom track: {name}', 'pt-BR': 'Pista personalizada: {name}' },
   'panel.calibrationApply': { en: 'Set scale', 'pt-BR': 'Definir escala' },
   'panel.calibrationPixels': {
     en: 'Known distance on the image',

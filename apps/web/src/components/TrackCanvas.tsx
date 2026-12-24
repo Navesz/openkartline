@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, Maximize, PenLine, Play, Plus, Ruler, Spline, Square, Trash2 } from 'lucide-react'
 import { cornerAt, type LapCorner } from '../domain/corners'
 import { closedModeRuns } from '../domain/driveMode'
 import { insertPointNearestSegment } from '../domain/editorGeometry'
-import { distance, pathLength } from '../domain/geometry'
+import { distance, pathLength, toCentimetre } from '../domain/geometry'
 import { useI18n } from '../i18n/context'
 import type { PlaybackFrame } from '../domain/playback'
 import { buildCanonicalTrackGeometry } from '../domain/trackGeometry'
@@ -12,7 +12,10 @@ import { imagePixelsFromWorld, scaleFromCalibration } from '../domain/trackImage
 import type { DriveMode, LapSample, Point, ResultNote, SimulationResult, TrackInput } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
 import { useElementSize } from '../hooks/useElementSize'
-import { placeCornerLabels, startLabelSide, type MapArea } from './cornerLabels'
+import { useMapGestures } from '../hooks/useMapGestures'
+import { usePhone } from '../hooks/usePhone'
+import { placeCornerLabels, startLabelSide } from './cornerLabels'
+import { CLOSEST_M, fitPoints, shownArea, viewWith, WIDEST_M, worldAt, type ScreenPoint } from './mapView'
 
 /**
  * Target spacing along the control polyline, in metres, used to pick how many
@@ -55,6 +58,8 @@ interface TrackCanvasProps {
   onSelectedSample: (index: number | null) => void
   /** Confirmed calibration: pixel length of the marked segment and its real length. */
   onCalibrate: (pixelDistance: number, realMeters: number) => void
+  /** Undo and redo, which on a phone belong beside the points they undo. */
+  historyTools?: ReactNode
 }
 
 const MODE_COLORS = { brake: '#ff5c4d', coast: '#ffd166', throttle: '#6ee7a8' }
@@ -72,6 +77,9 @@ const BLEED_PX = 46
 const UNMEASURED = { width: 800, height: 500 }
 /** From the edge of the road to the middle of the word beside the start line. */
 const START_WORD_PX = 44
+/** How far from a number, and from the line, a tap still means it. A fingertip is 40 px across. */
+const NUMBER_REACH_PX = 24
+const LINE_REACH_PX = 28
 /** The line is drawn about as wide as a kart when there is room for it. */
 const LINE_WIDTH_M = 1.2
 
@@ -90,64 +98,6 @@ const MODE_DASHES: Record<keyof typeof MODE_COLORS, [number, number] | undefined
   brake: [1.3, 0.7],
   coast: [3.4, 1.4],
   throttle: undefined,
-}
-
-function fitPoints(points: Point[]): MapArea {
-  const xs = points.map((point) => point.x)
-  const ys = points.map((point) => point.y)
-  const minX = Math.min(...xs)
-  const maxX = Math.max(...xs)
-  const minY = Math.min(...ys)
-  const maxY = Math.max(...ys)
-  const width = Math.max(40, maxX - minX + 28)
-  const height = Math.max(40, maxY - minY + 28)
-  return { x: (minX + maxX - width) / 2, y: (minY + maxY - height) / 2, width, height }
-}
-
-/** What the surface shows: the view box, and the bands its shape leaves on either side. */
-function shownArea(view: MapArea, surface: { width: number; height: number }): MapArea {
-  const scale = Math.min(surface.width / view.width, surface.height / view.height)
-  const width = surface.width / scale
-  const height = surface.height / scale
-  return {
-    x: view.x + (view.width - width) / 2,
-    y: view.y + (view.height - height) / 2,
-    width,
-    height,
-  }
-}
-
-/**
- * Where the view box really lands inside the surface.
- *
- * The surface is sized by the stylesheet and the view box by the track, so
- * their aspect ratios rarely agree. SVG settles that with the default
- * `preserveAspectRatio` -- `xMidYMid meet` -- one uniform scale, and the slack
- * split into equal bands on the longer side. Scaling each axis by its own
- * rect/view ratio instead, as the pointer mapping used to, stretched the pointer
- * across those bands. A point dragged near the top of the Aurora Circuit on a
- * 1280x720 desktop came to rest 14 px below the cursor, pan ran slower than the
- * hand along that axis, and a calibration span along it measured short.
- */
-function surfaceFrame(rect: DOMRect, view: MapArea) {
-  const scale = Math.min(rect.width / view.width, rect.height / view.height)
-  return {
-    /** CSS pixels per world metre, the same on both axes. */
-    scale,
-    left: rect.left + (rect.width - view.width * scale) / 2,
-    top: rect.top + (rect.height - view.height * scale) / 2,
-  }
-}
-
-/** Client coordinates to world metres, through the frame above. */
-function worldAt(rect: DOMRect, view: MapArea, clientX: number, clientY: number): Point {
-  const frame = surfaceFrame(rect, view)
-  return {
-    x: view.x + (clientX - frame.left) / frame.scale,
-    // Undo the render flip: the drawing group negates y, so moving the pointer
-    // down the screen decreases world y.
-    y: view.y + view.height - (clientY - frame.top) / frame.scale,
-  }
 }
 
 const pathOf = (points: Point[], close = true) =>
@@ -217,8 +167,10 @@ export function TrackCanvas({
   onPointsChange,
   onSelectedSample,
   onCalibrate,
+  historyTools,
 }: TrackCanvasProps) {
   const { t, n } = useI18n()
+  const phone = usePhone()
   const svgRef = useRef<SVGSVGElement>(null)
   const surface = useElementSize(svgRef, UNMEASURED)
   const background = track.background
@@ -238,21 +190,6 @@ export function TrackCanvas({
   )
 
   const [viewBox, setViewBox] = useState(fitted)
-  /**
-   * The pointer that owns each gesture, not just what it is doing. A bare index
-   * meant a second finger landing on another control point overwrote it, and
-   * both pointers then steered the newly grabbed one while the first was
-   * abandoned mid-drag.
-   */
-  const [drag, setDrag] = useState<{ pointerId: number; index: number } | null>(null)
-  const [panOrigin, setPanOrigin] = useState<{
-    pointerId: number
-    clientX: number
-    clientY: number
-    view: MapArea
-  } | null>(null)
-  /** Whether this drag has already pushed its undo checkpoint. */
-  const dragCheckpointed = useRef(false)
   const [calibrationStart, setCalibrationStart] = useState<Point | null>(null)
   const [calibrationEnd, setCalibrationEnd] = useState<Point | null>(null)
   const [calibrationMeters, setCalibrationMeters] = useState('100')
@@ -297,6 +234,9 @@ export function TrackCanvas({
     [corners, fitted, labelRadius, lineFits, result, surface, track.widthM],
   )
   const activeCorner = result ? cornerAt(corners, selectedSample, result.samples.length) : null
+  /** The sample somebody picked, off the replay, where the kart has it. */
+  const picked =
+    !playbackEnabled && lineFits && selectedSample !== null ? result?.samples[selectedSample] : undefined
   const scaleBarM = scaleBarLength(scale)
 
   const fitAll = () => setViewBox(fitted)
@@ -330,12 +270,7 @@ export function TrackCanvas({
     fitAll()
   }
 
-  const clientToWorld = (clientX: number, clientY: number): Point => {
-    const rect = svgRef.current?.getBoundingClientRect()
-    if (!rect) return { x: 0, y: 0 }
-    return worldAt(rect, viewBox, clientX, clientY)
-  }
-
+  const widestM = Math.max(WIDEST_M, fitted.width)
   // React registers `wheel` passively on the root, so a JSX `onWheel` handler
   // cannot call preventDefault: the page would scroll while the canvas zoomed.
   // Binding it directly with `{ passive: false }` is the only way to stop that.
@@ -345,54 +280,79 @@ export function TrackCanvas({
     const onWheel = (event: WheelEvent) => {
       event.preventDefault()
       const rect = svg.getBoundingClientRect()
-      setViewBox((current) => {
-        const cursor = worldAt(rect, current, event.clientX, event.clientY)
-        // Holding the cursor's ratio across the view is enough to hold it on
-        // screen: the aspect ratio does not change, so neither do the bands.
-        const factor = event.deltaY > 0 ? 1.12 : 0.89
-        const width = Math.min(600, Math.max(25, current.width * factor))
-        const height = (current.height * width) / current.width
-        const ratioX = (cursor.x - current.x) / current.width
-        const ratioY = (cursor.y - current.y) / current.height
-        return { x: cursor.x - ratioX * width, y: cursor.y - ratioY * height, width, height }
-      })
+      const screen = { x: event.clientX, y: event.clientY }
+      const factor = event.deltaY > 0 ? 1.12 : 0.89
+      setViewBox((current) =>
+        viewWith(rect, current, Math.min(widestM, Math.max(CLOSEST_M, current.width * factor)), {
+          world: worldAt(rect, current, screen),
+          screen,
+        }),
+      )
     }
     svg.addEventListener('wheel', onWheel, { passive: false })
     return () => svg.removeEventListener('wheel', onWheel)
-  }, [])
+  }, [widestM])
 
-  const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    const onCorner = (event.target as SVGElement).closest('.corner-marker') !== null
-    // Capturing the pointer would send the click to the surface, so a press on
-    // a corner's number is left alone. Under the edit tool the handles stop the
-    // event themselves; what reaches here is empty road or ground, and dragging
-    // that moves the map as it does when viewing.
-    if (event.button === 1 || ((tool === 'view' || tool === 'edit') && !onCorner)) {
-      event.currentTarget.setPointerCapture(event.pointerId)
-      setPanOrigin({
-        pointerId: event.pointerId,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        view: viewBox,
-      })
-      return
-    }
+  /** What a click does where there is nothing to drag, under the tools that mark a place. */
+  const markPlace = (point: Point) => {
     if (tool === 'calibrate' && background) {
-      const point = clientToWorld(event.clientX, event.clientY)
       if (!calibrationStart || calibrationEnd) {
         setCalibrationStart(point)
         setCalibrationEnd(null)
-        setCalibrationError(null)
       } else {
         setCalibrationEnd(point)
-        setCalibrationError(null)
       }
-      return
-    }
-    if (tool === 'add' && track.centerline.length < INPUT_LIMITS.controlPointsMax && !onCorner) {
-      onPointsChange(insertPointNearestSegment(track.centerline, clientToWorld(event.clientX, event.clientY)))
+      setCalibrationError(null)
+    } else if (tool === 'add' && track.centerline.length < INPUT_LIMITS.controlPointsMax) {
+      onPointsChange(insertPointNearestSegment(track.centerline, toCentimetre(point)))
     }
   }
+
+  /** The number under a tap, or else the place on the line, or else nothing. */
+  const sampleUnder = (at: Point): number | null => {
+    if (!result || !lineFits) return null
+    const near = <Item,>(items: Item[], placeOf: (item: Item) => Point, reachPx: number) => {
+      let nearest: { item: Item; distanceM: number } | null = null
+      for (const item of items) {
+        const distanceM = distance(placeOf(item), at)
+        if (distanceM <= px(reachPx) && (!nearest || distanceM < nearest.distanceM))
+          nearest = { item, distanceM }
+      }
+      return nearest?.item ?? null
+    }
+    const label = near(labels, ({ position }) => position, NUMBER_REACH_PX)
+    if (label) return label.corner.startIndex
+    return near(result.samples, ({ position }) => position, LINE_REACH_PX)?.index ?? null
+  }
+
+  const onTap = (screen: ScreenPoint, byTouch: boolean) => {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const point = worldAt(rect, viewBox, screen)
+    if (tool === 'view') onSelectedSample(sampleUnder(point))
+    else if (byTouch) markPlace(point)
+  }
+
+  const { handlers, panning, closer } = useMapGestures({
+    svgRef,
+    view: viewBox,
+    fitted,
+    onView: setViewBox,
+    viewing: tool === 'view',
+    pans: tool === 'view' || tool === 'edit',
+    handles: tool === 'edit' ? track.centerline : null,
+    onDrag: (index, to, first) => {
+      const next = [...track.centerline]
+      next[index] = toCentimetre(to)
+      // The checkpoint belongs to the first real movement, not to pointerdown:
+      // `set` snapshots whatever the present value is at that moment, which is
+      // still the unmoved centerline, so undo lands where the drag started. It
+      // also keeps a plain click from leaving an undo entry that undoes nothing.
+      onPointsChange(next, first)
+    },
+    onPress: markPlace,
+    onTap,
+  })
 
   const confirmCalibration = () => {
     if (!calibrationStart || !calibrationEnd) return
@@ -424,33 +384,7 @@ export function TrackCanvas({
     setCalibrationError(null)
   }
 
-  const endGesture = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (drag && drag.pointerId === event.pointerId) setDrag(null)
-    if (panOrigin && panOrigin.pointerId === event.pointerId) setPanOrigin(null)
-  }
-
-  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-    const rect = svgRef.current?.getBoundingClientRect()
-    if (panOrigin && panOrigin.pointerId === event.pointerId && rect) {
-      const { scale } = surfaceFrame(rect, panOrigin.view)
-      setViewBox({
-        ...panOrigin.view,
-        x: panOrigin.view.x - (event.clientX - panOrigin.clientX) / scale,
-        y: panOrigin.view.y + (event.clientY - panOrigin.clientY) / scale,
-      })
-    }
-    if (drag && drag.pointerId === event.pointerId) {
-      const next = [...track.centerline]
-      next[drag.index] = clientToWorld(event.clientX, event.clientY)
-      // The checkpoint belongs to the first real movement, not to pointerdown:
-      // `set` snapshots whatever the present value is at that moment, which is
-      // still the unmoved centerline, so undo lands where the drag started.
-      onPointsChange(next, !dragCheckpointed.current)
-      dragCheckpointed.current = true
-    }
-  }
-
-  const surfaceCursor = panOrigin ? 'grabbing' : tool === 'add' || tool === 'calibrate' ? 'crosshair' : 'grab'
+  const surfaceCursor = panning ? 'grabbing' : tool === 'add' || tool === 'calibrate' ? 'crosshair' : 'grab'
   const roadPath = `${pathOf(boundaries.left)} ${pathOf([...boundaries.right].reverse())}`
   // Where the distances in the table count from. Off the solved lap when it is
   // this road's, since the solver may start a metre or two from the first point.
@@ -535,7 +469,7 @@ export function TrackCanvas({
               <PenLine size={16} /> {t('canvas.editTrack')}
             </button>
           )}
-          <button onClick={fitAll} title={t('canvas.fitTitle')}>
+          <button className={closer ? 'fit closer' : 'fit'} onClick={fitAll} title={t('canvas.fitTitle')}>
             <Maximize size={16} /> <span className="fit-label">{t('canvas.fit')}</span>
           </button>
           {editing && (
@@ -551,11 +485,10 @@ export function TrackCanvas({
         viewBox={`${viewBox.x} ${-(viewBox.y + viewBox.height)} ${viewBox.width} ${viewBox.height}`}
         role="img"
         aria-label={t('canvas.trackAria', { name: track.name, count: track.centerline.length })}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endGesture}
-        onPointerCancel={endGesture}
-        style={{ cursor: surfaceCursor }}
+        {...handlers}
+        // A finger scrolls the page over a map that is only being looked at,
+        // until the map is zoomed: then it moves the map.
+        style={{ cursor: surfaceCursor, touchAction: editing || closer ? 'none' : 'pan-y' }}
       >
         <g transform="scale(1, -1)">
           {/* The ground, for the pointer to grab: all of the stage and nothing
@@ -682,19 +615,10 @@ export function TrackCanvas({
               <path d="M 2.9 0 L -2 1.9 L -1.1 0 L -2 -1.9 Z" strokeWidth=".45" strokeLinejoin="round" />
             </g>
           )}
-          {!playbackEnabled && lineFits && selectedSample !== null && result?.samples[selectedSample] && (
+          {picked && (
             <g className="selected-kart" pointerEvents="none">
-              <circle
-                cx={result.samples[selectedSample].position.x}
-                cy={result.samples[selectedSample].position.y}
-                r={px(9)}
-                strokeWidth={px(2.5)}
-              />
-              <circle
-                cx={result.samples[selectedSample].position.x}
-                cy={result.samples[selectedSample].position.y}
-                r={px(3.5)}
-              />
+              <circle cx={picked.position.x} cy={picked.position.y} r={px(9)} strokeWidth={px(2.5)} />
+              <circle cx={picked.position.x} cy={picked.position.y} r={px(3.5)} />
             </g>
           )}
           {tool === 'calibrate' && calibrationStart && (
@@ -719,17 +643,8 @@ export function TrackCanvas({
                   className="control-hit"
                   cx={point.x}
                   cy={point.y}
-                  r={px(13)}
-                  onPointerDown={(event) => {
-                    event.stopPropagation()
-                    event.currentTarget.setPointerCapture(event.pointerId)
-                    // No checkpoint here. Pushing one on pointerdown made a
-                    // plain click mark the project dirty and leave an undo
-                    // entry identical to the present, so the first Ctrl+Z did
-                    // nothing.
-                    dragCheckpointed.current = false
-                    setDrag({ pointerId: event.pointerId, index })
-                  }}
+                  r={px(phone ? 22 : 13)}
+                  data-point={index}
                 />
                 <circle className="control-point" cx={point.x} cy={point.y} r={px(5)} strokeWidth={px(2)} />
               </g>
@@ -773,9 +688,15 @@ export function TrackCanvas({
           <p className="calibration-note">{t('canvas.calibrationNote')}</p>
         </div>
       )}
+      {phone && !editing && track.attribution && <p className="map-credit">{track.attribution}</p>}
       <div className="canvas-foot">
         {editing ? (
-          <p className="canvas-hint">{hint}</p>
+          <>
+            {phone && historyTools}
+            <p className="canvas-hint">{hint}</p>
+          </>
+        ) : phone && picked ? (
+          <MapReadout sample={picked} corner={activeCorner} />
         ) : (
           <>
             <div className="canvas-legend" role="group" aria-label={t('canvas.legendLabel')}>
@@ -812,6 +733,39 @@ export function TrackCanvas({
         </button>
       </div>
     </section>
+  )
+}
+
+/**
+ * What a tap on the map asked for, in the place of the legend: on a phone the
+ * table that has it is a screen further down.
+ */
+function MapReadout({ sample, corner }: { sample: LapSample; corner: LapCorner | null }) {
+  const { t, n } = useI18n()
+  const speed = t('canvas.readoutSpeed', { speed: n(sample.speedMps * 3.6) })
+  if (!corner)
+    return (
+      <p className="map-readout">
+        <span>
+          <strong>{speed}</strong>
+          <small>{t('results.distanceAfterStart', { distance: n(sample.distanceM) })}</small>
+        </span>
+      </p>
+    )
+  const slowest = t('results.copyApex', { speed: n(corner.apex.speedMps * 3.6) })
+  const throttle = corner.throttle && t('results.copyThrottle', { distance: n(corner.throttle.distanceM) })
+  return (
+    <p className="map-readout">
+      <b className="corner-number">{corner.number}</b>
+      <span>
+        <strong className="brake">
+          {corner.brake
+            ? t('canvas.readoutBrake', { distance: n(corner.brake.distanceM) })
+            : t('canvas.readoutLift')}
+        </strong>
+        <small>{throttle ? `${slowest}, ${throttle}` : slowest}</small>
+      </span>
+    </p>
   )
 }
 

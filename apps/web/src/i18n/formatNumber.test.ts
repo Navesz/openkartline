@@ -50,6 +50,14 @@ describe('formatLapTime stays in motorsport convention', () => {
     expect(formatLapTime(83.456)).toBe('1:23.46')
   })
 
+  it('takes fewer decimals for a time that is not known to the hundredth', () => {
+    expect(formatLapTime(65.24, 1)).toBe('1:05.2')
+    // Rounded before it is split, so this is a minute and not sixty seconds.
+    expect(formatLapTime(59.96, 1)).toBe('1:00.0')
+    expect(formatLapTime(59.996)).toBe('1:00.00')
+    expect(formatLapTime(125.4, 0)).toBe('2:05')
+  })
+
   it('degrades a non-finite value', () => {
     expect(formatLapTime(Number.NaN)).toBe('—')
   })
