@@ -239,6 +239,15 @@ describe('one finger on the map', () => {
     expect(onDrag.mock.calls[0][1]).toEqual({ x: 52, y: 60 })
   })
 
+  it('drags the nearest point with a mouse too, on a track with a point every few pixels', () => {
+    const { svg, onDrag } = setUp({ viewing: false, handles: HANDLES })
+    const mouse = { pointerId: 9, pointerType: 'mouse', clientY: 200 }
+    // On the middle of point 0, under the area of point 1.
+    fireEvent.pointerDown(svg.querySelectorAll('[data-point]')[1], { ...mouse, clientX: 100 })
+    fireEvent.pointerMove(svg, { ...mouse, clientX: 102 })
+    expect(onDrag).toHaveBeenCalledExactlyOnceWith(0, { x: 51, y: 50 }, true)
+  })
+
   it('marks a place when it lifts and not when it lands, which may be half of a pinch', () => {
     const { down, up, onPress, onTap } = setUp({ viewing: false, pans: false })
     down(1, 200, 200)

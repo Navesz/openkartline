@@ -122,11 +122,11 @@ export function useMapGestures({
       press.current = null
       return
     }
-    const handle = target.closest('[data-point]')?.getAttribute('data-point')
-    if (handles && handle) {
+    if (handles && target.closest('[data-point]')) {
       event.currentTarget.setPointerCapture(event.pointerId)
-      // Under a finger the areas overlap, and the one drawn last is on top.
-      const index = byTouch ? nearestTo(worldAt(surface, view, at), handles) : Number(handle)
+      // The areas overlap where points are close together, and the one drawn last
+      // is on top: over the middle of a point it may be its neighbour's.
+      const index = nearestTo(worldAt(surface, view, at), handles)
       dragged.current = false
       setGesture({ kind: 'drag', pointerId: event.pointerId, index })
       return

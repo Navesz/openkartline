@@ -433,7 +433,7 @@ describe('TrackCanvas tools', () => {
     const { svg, container } = mountCanvas(canvasProps({ tool: 'edit', onPointsChange }))
     const handles = container.querySelectorAll('.control-hit')
 
-    fireEvent.pointerDown(handles[0], { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerDown(handles[0], { pointerId: 1, clientX: 191, clientY: 248 })
     fireEvent.pointerMove(svg, { pointerId: 1, clientX: 600, clientY: 100 })
 
     const next = onPointsChange.mock.calls.at(-1)![0]

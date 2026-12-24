@@ -68,6 +68,7 @@ What is here is meant for 0.2.0.
 - A straight drawn with several points is no longer read as a lap that crosses itself. When a point was exactly in line with an earlier stretch of the same straight, the lap was refused, though nothing was wrong with it. The test is now the one the Python engine uses.
 - Baltar is driven clockwise, as it is raced. Its file took the direction from the order the map was drawn in, so every braking point was for the lap run backwards.
 - The braking table says that its distances count from the start marked on the map, and that the line painted on the track may be somewhere else. It used to claim the painted line, which nothing in a map, a GPS file or a drawing gives.
+- Dragging a point with a mouse moves the point under the pointer. Where points are closer together than their targets are wide, as on an imported lap, it moved the one after it.
 - A GPX file of tags that are never closed no longer freezes the page. 512 kB of them took 42 s.
 - The numbers on the map keep off the arrow and the word at the start line, and a table of sixteen corners or more still prints on one page.
 - `scripts/import_osm_kart_track.py` writes UTF-8 on Windows too, and can read a saved answer with many circuits in it instead of asking the public server for each.
