@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { CIRCUITS } from '../domain/circuits'
+import { widthIsEstimate } from '../domain/presets'
 import type { TrackInput } from '../domain/types'
 import { usePhone } from '../hooks/usePhone'
 import { useI18n } from '../i18n/context'
@@ -30,8 +31,9 @@ function circuitsByCountry(locale: Locale): { country: string; keys: string[] }[
 
 /** Which circuit, first of all. On a phone it is also the title of the map under it. */
 export function CircuitPicker({ track, trackPresetKey, onPreset }: CircuitPickerProps) {
-  const { t, locale } = useI18n()
+  const { t, n, locale } = useI18n()
   const phone = usePhone()
+  const note = CIRCUITS[trackPresetKey]?.note
   const countries = useMemo(() => circuitsByCountry(locale), [locale])
   return (
     <section className="circuit">
@@ -80,7 +82,11 @@ export function CircuitPicker({ track, trackPresetKey, onPreset }: CircuitPicker
         </span>
       </label>
       {track.attribution && (
-        <p className="track-attribution">{t('panel.trackAttribution', { attribution: track.attribution })}</p>
+        <p className="track-attribution">
+          {note && `${t(note)} `}
+          {t('panel.trackAttribution', { attribution: track.attribution })}
+          {widthIsEstimate(track) && ` ${t('panel.widthEstimate', { width: n(track.widthM) })}`}
+        </p>
       )}
     </section>
   )

@@ -1,13 +1,14 @@
 import { ChevronDown, Copy, Link, Printer, Share2, TriangleAlert } from 'lucide-react'
 import { cornerAt, type LapCorner, type LapPoint } from '../domain/corners'
 import type { DrivenLap } from '../domain/gpx'
+import { widthIsEstimate } from '../domain/presets'
 import type { KartInput, ResultNote, SimulationResult, TrackInput } from '../domain/types'
 import { useCopy } from '../hooks/useCopy'
 import { usePhone } from '../hooks/usePhone'
 import { useI18n } from '../i18n/context'
 import { formatLapTime } from '../i18n/formatNumber'
 import type { MessageKey } from '../i18n/messages'
-import { distanceNote, kartLine, lapSummary } from './lapSummary'
+import { kartLine, lapSummary } from './lapSummary'
 
 interface ResultsPanelProps {
   track: TrackInput
@@ -90,7 +91,7 @@ export function ResultsPanel({
           </button>
         )}
         <p className="kart-line">{kartLine(kart, t, n)}</p>
-        {driven && <DrivenNote driven={driven} estimatedS={result.lapTimeS} />}
+        {driven && <DrivenNote driven={driven} />}
         <ShareLink link={link} track={track} />
         <dl className="lap-stats">
           <div>
@@ -164,7 +165,7 @@ export function ResultsPanel({
                 ))}
               </tbody>
             </table>
-            <p className="table-note">{t(distanceNote(track))}</p>
+            <p className="table-note">{t('results.tableNote')}</p>
           </>
         )}
         <TakeAway text={lapSummary({ track, kart, result, corners }, t, n)} disabled={!current} />
@@ -173,6 +174,7 @@ export function ResultsPanel({
       <p className="print-note">
         {t('app.footerDisclaimer')}
         {track.attribution ? ` ${t('panel.trackAttribution', { attribution: track.attribution })}` : ''}
+        {widthIsEstimate(track) ? ` ${t('panel.widthEstimate', { width: n(track.widthM) })}` : ''}
       </p>
 
       <details className="assumptions">
@@ -193,6 +195,7 @@ export function ResultsPanel({
           {result.edgeGapM !== null && result.edgeGapM >= 0 && (
             <li>{t('results.edgeGapNote', { gap: n(result.edgeGapM * 100) })}</li>
           )}
+          {widthIsEstimate(track) && <li>{t('results.widthNote', { width: n(track.widthM) })}</li>}
           <li>{t('results.solverLabel', { solver: result.solver })}</li>
         </ul>
       </details>
@@ -204,19 +207,13 @@ export function ResultsPanel({
  * The lap somebody really drove, beside the one the model thinks they could.
  * To the tenth: a file of positions does not time a lap any better.
  */
-function DrivenNote({ driven, estimatedS }: { driven: DrivenLap; estimatedS: number }) {
-  const { t, n } = useI18n()
-  const gapS = Math.round((driven.timeS - estimatedS) * 10) / 10
+function DrivenNote({ driven }: { driven: DrivenLap }) {
+  const { t } = useI18n()
   return (
     <div className="driven-lap">
       <h3>{driven.laps > 1 ? t('results.drivenBest', { laps: driven.laps }) : t('results.drivenLap')}</h3>
       <p>
         <strong>{formatLapTime(driven.timeS, 1)}</strong>
-        <span>
-          {gapS === 0
-            ? t('results.drivenSame')
-            : t(gapS > 0 ? 'results.drivenSlower' : 'results.drivenFaster', { gap: n(Math.abs(gapS), 1) })}
-        </span>
       </p>
       <p className="line-note">{t('results.drivenNote')}</p>
     </div>

@@ -21,7 +21,7 @@ const swatch = (page: Page, selector: string) =>
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort())
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Know where to brake.' })).toBeVisible()
 })
 
 test('the legend draws each drive mode with its own pattern', async ({ page }) => {

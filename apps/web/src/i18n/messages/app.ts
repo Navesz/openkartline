@@ -2,8 +2,8 @@ import { defineMessages } from '../locales'
 
 export const app = defineMessages({
   'app.title': {
-    en: 'OpenKartLine — plan a faster lap',
-    'pt-BR': 'OpenKartLine — planeje uma volta melhor',
+    en: 'OpenKartLine — know where to brake',
+    'pt-BR': 'OpenKartLine — saiba onde frear',
   },
   'app.language': { en: 'Language', 'pt-BR': 'Idioma' },
   'app.skipToTrack': { en: 'Skip to the track', 'pt-BR': 'Pular para a pista' },
@@ -41,11 +41,12 @@ export const app = defineMessages({
     'pt-BR': 'Abrir OpenKartLine no GitHub',
   },
 
-  'app.introTitle': { en: 'Plan a faster lap.', 'pt-BR': 'Planeje uma volta melhor.' },
+  // Not a faster lap: the line below is a smooth one, and the panel says so.
+  'app.introTitle': { en: 'Know where to brake.', 'pt-BR': 'Saiba onde frear.' },
   'app.introSubtitle': {
-    en: 'Pick a track and a kart. See where to brake, how slow to go, and when to get back on the throttle.',
+    en: 'Pick a track and a kart. Every corner gets a braking point, its slowest speed, and where to get back on the throttle.',
     'pt-BR':
-      'Escolha a pista e o kart. Veja onde frear, a velocidade em cada curva e quando voltar a acelerar.',
+      'Escolha a pista e o kart. Cada curva ganha um ponto de frenagem, a velocidade mínima e onde voltar a acelerar.',
   },
   'app.undo': { en: 'Undo (Ctrl+Z)', 'pt-BR': 'Desfazer (Ctrl+Z)' },
   'app.redo': { en: 'Redo (Ctrl+Y)', 'pt-BR': 'Refazer (Ctrl+Y)' },
@@ -135,13 +136,13 @@ export const app = defineMessages({
     'pt-BR': 'Escala aplicada: {scale} m/px. Agora arraste os pontos para cima da pista na imagem.',
   },
   'app.statusGpsImported': {
-    en: 'GPS imported: {raw} points → {kept} control points, {km} km. Review the track width.',
-    'pt-BR': 'GPS importado: {raw} pontos → {kept} de controle, {km} km. Revise a largura da pista.',
+    en: 'GPS imported: {raw} points → {kept} control points. Set the width of the track.',
+    'pt-BR': 'GPS importado: {raw} pontos → {kept} de controle. Informe a largura da pista.',
   },
   'app.statusSessionImported': {
-    en: '{laps} complete laps found in the GPS file. The track is one of them, {km} km. Review the track width.',
+    en: '{laps} complete laps found in the GPS file. The track goes down the middle of them. Set its width.',
     'pt-BR':
-      '{laps} voltas completas encontradas no arquivo de GPS. A pista é uma delas, {km} km. Revise a largura da pista.',
+      '{laps} voltas completas encontradas no arquivo de GPS. A pista passa pelo meio delas. Informe a largura.',
   },
   'app.statusGpsFailed': {
     en: 'The GPS file could not be imported.',

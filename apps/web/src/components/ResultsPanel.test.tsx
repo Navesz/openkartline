@@ -132,17 +132,20 @@ describe('copying the table', () => {
     // What the reader has to know, and the credit the geometry's licence asks for.
     expect(text).toMatch(/not checked against real laps/)
     expect(text).toMatch(/OpenStreetMap contributors/)
-    // A mapped outline starts wherever somebody began to draw it, and a driver
-    // counting metres from the painted line has to be told.
-    expect(text).toMatch(/from the start marked on this map. That is not the start line painted/)
-    expect(document.querySelector('.table-note')).toHaveTextContent(/not the start line painted on the track/)
+    expect(text).toContain(COUNTED_FROM)
   })
 
-  it('counts from the start line on a track that somebody drew or drove', () => {
-    renderPanel({ track: PRESETS.oval })
-    expect(document.querySelector('.table-note')).toHaveTextContent(
-      'Distances count from the start line, along the racing line.',
-    )
+  const COUNTED_FROM =
+    'Distances count along the racing line, from the start marked on the map. The start line painted on the track may be somewhere else.'
+
+  it.each([
+    ['taken from a map', PRESETS.adria],
+    ['drawn, driven, or sent without a credit', PRESETS.oval],
+  ])('says where the distances count from on a track %s', (_, track) => {
+    // No file says where the painted line is, and a driver counting metres from
+    // it has to be told. Nothing on a track says which way it came in, either.
+    renderPanel({ track })
+    expect(document.querySelector('.table-note')).toHaveTextContent(COUNTED_FROM)
   })
 
   it.each([
@@ -346,19 +349,37 @@ describe('sending the lap to somebody', () => {
 })
 
 describe('a lap that was driven', () => {
-  it('stands beside the estimate, to the tenth, with the difference between them', () => {
+  it('stands beside the estimate, to the tenth, with no verdict on the difference', () => {
     const { container, update } = renderPanel({ driven: { timeS: result.lapTimeS + 1.23, laps: 5 } })
     const note = () => container.querySelector('.driven-lap')
     expect(note()).toHaveTextContent('Your best of 5 laps')
     expect(note()!.querySelector('strong')!.textContent).toMatch(/^1:1\d\.\d$/)
-    expect(note()).toHaveTextContent('1.2 s slower than the estimate')
+    // Most of the difference is how the track was read out of the file.
+    expect(note()).toHaveTextContent('up to 7 s quicker than the driver')
+    expect(note()).not.toHaveTextContent(/slower|faster|1\.2/)
 
     update({ driven: { timeS: result.lapTimeS - 0.52, laps: 1 } })
     expect(note()).toHaveTextContent('Your lap')
-    expect(note()).toHaveTextContent('0.5 s faster than the estimate')
-    update({ driven: { timeS: result.lapTimeS + 0.02, laps: 1 } })
-    expect(note()).toHaveTextContent('the same as the estimate')
     update({ driven: null })
     expect(note()).toBeNull()
+  })
+})
+
+describe('the width of a mapped track', () => {
+  const said = () => document.querySelector('.assumptions')!.textContent
+  const printed = () => document.querySelector('.print-note')!.textContent
+
+  it('is called an estimate until somebody sets it', () => {
+    const { update } = renderPanel({ track: PRESETS.adria })
+    expect(said()).toContain('so 8 m is an estimate')
+    expect(printed()).toContain('The 8 m width is an estimate')
+    for (const track of [
+      { ...PRESETS.adria, widthM: 9 },
+      { ...PRESETS.oval, widthM: 8 },
+    ]) {
+      update({ track })
+      expect(said()).not.toContain('estimate. The distance')
+      expect(printed()).not.toContain('width')
+    }
   })
 })

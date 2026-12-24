@@ -113,7 +113,7 @@ export default function App() {
   const opened = opening && !Array.isArray(opening) ? opening : null
   const trackHistory = useHistory<TrackInput>(opened?.track ?? freshPreset(DEFAULT_TRACK_KEY))
   const track = trackHistory.value
-  const resetTrack = trackHistory.reset
+  const setTrack = trackHistory.set
   /**
    * Read off the track rather than remembered. Undo and redo move the track
    * without going through any of the loaders, so a remembered key drifted:
@@ -150,6 +150,8 @@ export default function App() {
    * brings back both.
    */
   const [driven, setDriven] = useState<{ on: Point[]; lap: DrivenLap } | null>(null)
+  /** How often the address was changed to one that opened nothing. */
+  const [strayAddresses, setStrayAddresses] = useState(0)
   /** The circuit that was picked before its shape was here. The map keeps the one it has. */
   const [awaited, setAwaited] = useState<string | null>(null)
   const latestRequest = useRef<object | null>(null)
@@ -342,15 +344,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [hasPhoto, redoEdit, undoEdit])
 
+  /**
+   * What was on screen stays in the history, as when a circuit is picked: a link
+   * followed over an hour of tracing must not be the end of it.
+   */
   const openLap = useCallback(
     (lap: SharedLap) => {
-      resetTrack(lap.track)
+      setTrack(lap.track)
       setKart(lap.kart)
       setSafetyMarginM(lap.safetyMarginM)
       replaced()
       setSelectedSample(null)
     },
-    [replaced, resetTrack],
+    [replaced, setTrack],
   )
 
   // Another link put in the address of an open page changes the fragment and
@@ -368,9 +374,10 @@ export default function App() {
     }
     const open = (hash: string) => {
       const found = lapIn(hash)
-      if (!found) return
-      if (Array.isArray(found)) {
-        setNotice({ level: 'error', notes: found })
+      if (!found || Array.isArray(found)) {
+        if (found) setNotice({ level: 'error', notes: found })
+        // The lap on screen stays, so the address has to go back to it.
+        setStrayAddresses((count) => count + 1)
         return
       }
       openLap(found)
@@ -411,7 +418,7 @@ export default function App() {
     } catch {
       // Some embedded pages may not touch their address. The lap is unaffected.
     }
-  }, [circuits, fragment, hasErrors, kart, safetyMarginM, track])
+  }, [circuits, fragment, hasErrors, kart, safetyMarginM, strayAddresses, track])
 
   const updateTrack = (patch: Partial<TrackInput>) => {
     trackHistory.set((current) => ({ ...current, ...patch }))
@@ -588,13 +595,12 @@ export default function App() {
       replaced()
       setSelectedSample(null)
       showTop()
-      const km = (imported.lengthM / 1000).toFixed(2)
       succeed(
         imported.laps > 1
-          ? { key: 'app.statusSessionImported', params: { laps: imported.laps, km } }
+          ? { key: 'app.statusSessionImported', params: { laps: imported.laps } }
           : {
               key: 'app.statusGpsImported',
-              params: { raw: imported.pointCountRaw, kept: imported.centerline.length, km },
+              params: { raw: imported.pointCountRaw, kept: imported.centerline.length },
             },
       )
     } catch (error) {
@@ -788,7 +794,18 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#workspace">
+      <a
+        className="skip-link"
+        href="#workspace"
+        onClick={(event) => {
+          // Followed as a link, it would put its own fragment where the lap is.
+          const map = document.getElementById('workspace')
+          if (!map) return
+          event.preventDefault()
+          map.scrollIntoView({ block: 'start' })
+          map.focus({ preventScroll: true })
+        }}
+      >
         {t('app.skipToTrack')}
       </a>
       <header className="app-header">
@@ -825,6 +842,8 @@ export default function App() {
             type="file"
             accept=".json,.okl.json,application/json"
             className="visually-hidden"
+            // The button before it opens it, on the way that Tab goes.
+            tabIndex={-1}
             // Named, as the image and GPS inputs beside it already are. Hidden
             // by class rather than by `hidden`, so it stays in the accessibility
             // tree and an unnamed file input is announced as just "file upload".

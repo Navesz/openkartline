@@ -73,7 +73,7 @@ const clock = (lapTimeS: number) => {
 describe('OpenKartLine application', () => {
   it('opens on a real circuit, solved, with nothing to grab and nothing to press', async () => {
     const { container } = renderApp()
-    expect(screen.getByRole('heading', { name: /plan a faster lap/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Know where to brake.' })).toBeInTheDocument()
     expect(await screen.findByText('Runs in your browser')).toBeInTheDocument()
     expect(PRESETS[DEFAULT_TRACK_KEY].attribution).toMatch(/OpenStreetMap/)
     expect(screen.getByLabelText('Circuit')).toHaveValue(DEFAULT_TRACK_KEY)
@@ -387,6 +387,33 @@ describe('every change of circuit shows a solved lap', () => {
     expect(await screen.findByText(/GPS imported/)).toBeInTheDocument()
     expect(lapFigure(container)).not.toBe(before)
     expect(lapHeading(container)).toBe('Estimated lap')
+  })
+
+  it.each([
+    [
+      'width',
+      () => fireEvent.change(screen.getByLabelText(/^Width/), { target: { value: '10' } }),
+      { widthM: 10 },
+    ],
+    [
+      'direction',
+      () => fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'clockwise' } }),
+      { direction: 'clockwise' as const },
+    ],
+  ])('again when the %s of the track changes', async (_, change, patch) => {
+    // The same points, and another lap: narrower, or driven the other way.
+    const { container } = renderApp()
+    const before = lapFigure(container)
+    const track = { ...PRESETS[DEFAULT_TRACK_KEY], ...patch }
+    const wanted = clock(solvedHere(track).lapTimeS)
+    expect(wanted).not.toBe(before)
+
+    change()
+    expect(lapHeading(container)).toBe('Previous lap')
+    expect(lapFigure(container)).toBe(before)
+    expect(container.querySelector('.racing-line')).toHaveClass('outdated')
+    await solved(() => expect(lapHeading(container)).toBe('Estimated lap'))
+    expect(lapFigure(container)).toBe(wanted)
   })
 
   it('shows the old line as an old one while a point is being moved, then solves the new road', async () => {
@@ -1036,7 +1063,7 @@ describe('playing the lap back', () => {
     fireEvent.pointerMove(chartWithBox(), { clientX: 377, clientY: 40 })
     expect(readout(container)).toBe(readoutOf(driving))
 
-    await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
     expect(readout(container)).toBe(readoutAt(picked))
     expect(container.querySelector('.selected-kart circle')?.getAttribute('cx')).toBe(
       String(DEMO.samples[picked].position.x),
@@ -1398,10 +1425,30 @@ describe('opening a link to a lap', () => {
     follow('#track=nowhere')
     expect(lapFigure(container)).toBe(oval)
     expect(container.querySelector('.run-bar.error')).toHaveTextContent(/could not be opened/)
+    // And the address goes back to it, or a reload would bring up another one.
+    expect(window.location.hash).toBe('#track=oval')
 
-    // The skip link's own fragment is not a lap, and takes nothing away.
+    // Somebody else's fragment is not a lap, and takes nothing away.
     follow('#workspace')
     expect(lapFigure(container)).toBe(oval)
+    expect(window.location.hash).toBe('#track=oval')
+  })
+
+  it('can be undone, back to the track that was being worked on', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
+    await user.click(screen.getByText(/name and coordinates/i))
+    fireEvent.change(screen.getByLabelText(/point 1 · x/i), { target: { value: '-3' } })
+    await solved(() => expect(lapHeading(container)).toBe('Estimated lap'))
+    const edited = lapFigure(container)
+
+    goTo('#track=genk')
+    act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
+    expect(screen.getByLabelText('Circuit')).toHaveValue('genk')
+    await user.click(screen.getByRole('button', { name: /undo/i }))
+    expect(screen.getByLabelText(/point 1 · x/i)).toHaveValue(-3)
+    expect(lapFigure(container)).toBe(edited)
   })
 })
 
@@ -1429,10 +1476,23 @@ describe('the address of the page', () => {
     expect(address()).toBe('')
   })
 
-  it('leaves the skip link alone', () => {
+  it('leaves a fragment alone that is not a lap', () => {
     window.history.replaceState(null, '', '/#workspace')
     renderApp()
     expect(address()).toBe('#workspace')
+  })
+
+  it('stays when the skip link is followed, which moves the focus and nothing else', async () => {
+    const user = userEvent.setup()
+    Element.prototype.scrollIntoView = vi.fn()
+    renderApp()
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'adria')
+    const steps = window.history.length
+    await user.click(screen.getByRole('link', { name: 'Skip to the track' }))
+    expect(address()).toBe('#track=adria')
+    // Nor is there a step in the history for Back to go to.
+    expect(window.history.length).toBe(steps)
+    expect(screen.getByRole('region', { name: 'Track map' })).toHaveFocus()
   })
 
   it('goes into "Copy link" in full, edited or not, and not while the lap cannot be solved', async () => {
@@ -1450,7 +1510,9 @@ describe('the address of the page', () => {
     await user.type(weight, '81.5')
     fireEvent.click(button)
     await vi.waitFor(() =>
-      expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/#track=le-mans&driver=81.5`),
+      expect(writeText).toHaveBeenLastCalledWith(
+        expect.stringMatching(/\/#check=[0-9a-z]+&track=le-mans&driver=81\.5$/),
+      ),
     )
     await user.clear(weight)
     await user.type(weight, '900')
@@ -1467,16 +1529,33 @@ describe('a GPS session', () => {
       container.querySelector('input[type="file"][accept*="gpx"]') as HTMLInputElement,
       new File([asGpx(points)], 'Baltar 12 October.gpx', { type: 'application/gpx+xml' }),
     )
-    expect(await screen.findByText(/^4 complete laps found in the GPS file/)).toBeInTheDocument()
+    // No length of its own: the map has it, and it used to be another one.
+    expect(await screen.findByText(/^4 complete laps found in the GPS file/)).not.toHaveTextContent(
+      /\d\.\d|km/,
+    )
     // Not the name of the circuit that was open, which this is not.
     expect(screen.getByRole('heading', { name: 'Baltar 12 October' })).toBeInTheDocument()
+    // Nor its credit, for a shape that somebody else drew.
+    expect(container.querySelector('.track-attribution')).toBeNull()
     expect(lapHeading(container)).toBe('Estimated lap')
 
     const driven = () => container.querySelector('.driven-lap strong')?.textContent
     const [minutes, seconds] = driven()!.split(':').map(Number)
     expect(Math.abs(minutes * 60 + seconds - lapTimeS)).toBeLessThan(0.4)
 
-    // Another kart is another estimate of the same track, to hold against it.
+    // The cut is on a straight of the app's choosing, so nothing that leaves the
+    // screen may say the distances count from the line painted on the track.
+    const written = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: written } })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    await vi.waitFor(() => expect(written).toHaveBeenCalledOnce())
+    for (const text of [written.mock.calls[0][0], container.querySelector('.table-note')!.textContent]) {
+      expect(text).toContain('from the start marked on the map')
+      expect(text).toContain('The start line painted on the track may be somewhere else.')
+      expect(text).not.toMatch(/from the start line/)
+    }
+
+    // Another kart is another estimate of the same track.
     const before = { lap: lapFigure(container), driven: driven() }
     await user.selectOptions(screen.getByLabelText('Class'), 'senior')
     await solved(() => expect(lapFigure(container)).not.toBe(before.lap))

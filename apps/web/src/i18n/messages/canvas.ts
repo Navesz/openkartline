@@ -16,6 +16,7 @@ export const canvas = defineMessages({
   'canvas.fitTitle': { en: 'Fit track to view', 'pt-BR': 'Enquadrar pista' },
   'canvas.fit': { en: 'Fit', 'pt-BR': 'Enquadrar' },
   'canvas.play': { en: 'Watch the lap', 'pt-BR': 'Ver a volta' },
+  'canvas.stop': { en: 'Stop', 'pt-BR': 'Parar' },
   'canvas.hintEdit': {
     en: 'Drag a point to change the track. Drag anywhere else to move the map.',
     'pt-BR': 'Arraste um ponto para mudar a pista. Arraste fora deles para mover o mapa.',

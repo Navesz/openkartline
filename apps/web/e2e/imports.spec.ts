@@ -22,7 +22,7 @@ const GPX_LAP = `<?xml version="1.0"?>
 test('imports a background image, calibrates, and solves', async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort())
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Know where to brake.' })).toBeVisible()
 
   await page.getByLabel('Import track image').setInputFiles({
     name: 'track.png',

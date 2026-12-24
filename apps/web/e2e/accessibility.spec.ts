@@ -30,7 +30,7 @@ async function solveHairpin(page: Page) {
 
 test('the editor has no accessibility violations on load', async ({ page }) => {
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Know where to brake.' })).toBeVisible()
 
   const results = await analyse(page).analyze()
   expect(results.violations).toEqual([])
@@ -196,7 +196,7 @@ test('Tab reaches the map tools, the braking table, Save, calibration and the po
   // does not.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Know where to brake.' })).toBeVisible()
 
   // The skip link is the first stop, and activating it puts focus on the
   // section it names, so the next Tab starts inside that section -- on a tool

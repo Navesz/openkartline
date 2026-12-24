@@ -775,7 +775,6 @@ describe('TrackCanvas toolbar', () => {
     const without = mountCanvas(canvasProps({ onPlaybackToggle }))
     const idle = screen.getByRole('button', { name: /^watch the lap$/i })
     expect(idle).toBeDisabled()
-    expect(idle).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(idle)
     expect(onPlaybackToggle).not.toHaveBeenCalled()
     without.unmount()
@@ -786,8 +785,9 @@ describe('TrackCanvas toolbar', () => {
       settings: { safetyMarginM: 0.55, sampleCount: 200 },
     })
     mountCanvas(canvasProps({ result, playbackEnabled: true, onPlaybackToggle }))
-    const running = screen.getByRole('button', { name: /^watch the lap$/i })
-    expect(running).toHaveAttribute('aria-pressed', 'true')
+    // Under its own name, or it invites to start what is already running.
+    expect(screen.queryByRole('button', { name: /^watch the lap$/i })).toBeNull()
+    const running = screen.getByRole('button', { name: 'Stop' })
     fireEvent.click(running)
     expect(onPlaybackToggle).toHaveBeenCalledTimes(1)
   })

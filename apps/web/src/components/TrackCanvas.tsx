@@ -6,6 +6,7 @@ import { insertPointNearestSegment } from '../domain/editorGeometry'
 import { distance, pathLength, toCentimetre } from '../domain/geometry'
 import { useI18n } from '../i18n/context'
 import type { PlaybackFrame } from '../domain/playback'
+import { widthIsEstimate } from '../domain/presets'
 import { buildCanonicalTrackGeometry } from '../domain/trackGeometry'
 import { noteForError } from '../domain/localisedError'
 import { imagePixelsFromWorld, scaleFromCalibration } from '../domain/trackImage'
@@ -703,7 +704,12 @@ export function TrackCanvas({
           <p className="calibration-note">{t('canvas.calibrationNote')}</p>
         </div>
       )}
-      {phone && !editing && track.attribution && <p className="map-credit">{track.attribution}</p>}
+      {phone && !editing && track.attribution && (
+        <p className="map-credit">
+          {track.attribution}
+          {widthIsEstimate(track) && ` · ${t('panel.widthEstimateShort')}`}
+        </p>
+      )}
       <div className="canvas-foot">
         {editing ? (
           <>
@@ -733,18 +739,13 @@ export function TrackCanvas({
             </span>
           </>
         )}
-        <button
-          className="watch-lap"
-          onClick={onPlaybackToggle}
-          disabled={!result}
-          aria-pressed={playbackEnabled}
-        >
+        <button className="watch-lap" onClick={onPlaybackToggle} disabled={!result}>
           {playbackEnabled ? (
             <Square size={14} fill="currentColor" />
           ) : (
             <Play size={15} fill="currentColor" />
           )}
-          {t('canvas.play')}
+          {t(playbackEnabled ? 'canvas.stop' : 'canvas.play')}
         </button>
       </div>
     </section>

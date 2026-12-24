@@ -19,6 +19,13 @@ export const DEFAULT_MARGIN_M = 0.15
 /** The circuit the app opens on: a real one, so the first lap on screen is of a place. */
 export const DEFAULT_TRACK_KEY = 'leMans'
 
+/** How wide every circuit in the list is drawn, because the map does not say. */
+export const MAPPED_WIDTH_M = 8
+
+/** Whether a track that came from the map still has the width we gave it. */
+export const widthIsEstimate = ({ attribution, widthM }: TrackInput) =>
+  !!attribution && widthM === MAPPED_WIDTH_M
+
 const circuitTrack = (key: string, file: CircuitFile): TrackInput => ({
   name: CIRCUITS[key].name,
   direction: file.direction === 'clockwise' ? 'clockwise' : 'counterclockwise',
@@ -273,20 +280,20 @@ export function trackPresetKeyFor(track: TrackInput, presets = PRESETS): string 
  * replaced them outright. Deriving the label from the values means it can only
  * say what is true.
  */
-
 export function kartPresetKeyFor(kart: KartInput): string {
-  const entry = Object.entries(KART_PRESETS).find(([, preset]) => {
-    const values = toKartInput(preset)
-    return (
-      values.powerHp === kart.powerHp &&
-      values.kartMassKg === kart.kartMassKg &&
-      values.driverMassKg === kart.driverMassKg &&
-      values.topSpeedKph === kart.topSpeedKph &&
-      values.gripCoefficient === kart.gripCoefficient &&
-      values.brakeDecelMps2 === kart.brakeDecelMps2
-    )
-  })
+  const entry = Object.entries(KART_PRESETS).find(([, preset]) => sameKart(toKartInput(preset), kart))
   return entry ? entry[0] : ''
 }
+
+const sameKart = (a: KartInput, b: KartInput) =>
+  a.powerHp === b.powerHp &&
+  a.kartMassKg === b.kartMassKg &&
+  a.driverMassKg === b.driverMassKg &&
+  a.topSpeedKph === b.topSpeedKph &&
+  a.gripCoefficient === b.gripCoefficient &&
+  a.brakeDecelMps2 === b.brakeDecelMps2
+
+/** Whether this is the kart the app opens with, which is an example and not a class. */
+export const isExampleKart = (kart: KartInput) => sameKart(DEFAULT_KART, kart)
 
 export const clonePoints = (points: Point[]): Point[] => points.map((point) => ({ ...point }))

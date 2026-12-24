@@ -15,6 +15,16 @@ export const panel = defineMessages({
     en: 'Shape: {attribution}. Traced from a map, not surveyed.',
     'pt-BR': 'Traçado: {attribution}. Tirado de um mapa, não medido no local.',
   },
+  'panel.shortLayout': {
+    en: 'This is the short layout. The map does not have the full circuit as one loop.',
+    'pt-BR': 'Este é o traçado curto. O mapa não tem o circuito completo como uma volta só.',
+  },
+  'panel.widthEstimate': {
+    en: 'The {width} m width is an estimate: set it if you know it.',
+    'pt-BR': 'A largura de {width} m é uma estimativa: ajuste se você souber.',
+  },
+  // On the phone's map, after the credit, where there is room for two words.
+  'panel.widthEstimateShort': { en: 'width estimated', 'pt-BR': 'largura estimada' },
   'panel.trackName': { en: 'Track name', 'pt-BR': 'Nome da pista' },
   'panel.width': { en: 'Width', 'pt-BR': 'Largura' },
   'panel.direction': { en: 'Direction', 'pt-BR': 'Sentido' },
@@ -61,6 +71,12 @@ export const panel = defineMessages({
   'panel.kartHeading': { en: 'Kart and driver', 'pt-BR': 'Kart e piloto' },
   'panel.category': { en: 'Class', 'pt-BR': 'Categoria' },
   'panel.custom': { en: 'Custom', 'pt-BR': 'Personalizado' },
+  // The kart the app opens with is nobody's class, and nobody typed it either.
+  'panel.exampleKart': { en: 'Example kart', 'pt-BR': 'Kart de exemplo' },
+  'panel.exampleKartNote': {
+    en: 'Not a real class. Pick yours, or type its figures below.',
+    'pt-BR': 'Não é uma categoria real. Escolha a sua ou digite os números abaixo.',
+  },
   'panel.presetNote': {
     en: 'Power and minimum weight are published figures. Grip and braking are estimates.',
     'pt-BR': 'Potência e peso mínimo são publicados. Aderência e frenagem são estimativas.',

@@ -25,19 +25,12 @@ export const results = defineMessages({
   'results.changeKart': { en: 'Change', 'pt-BR': 'Trocar' },
   'results.drivenBest': { en: 'Your best of {laps} laps', 'pt-BR': 'Sua melhor de {laps} voltas' },
   'results.drivenLap': { en: 'Your lap', 'pt-BR': 'Sua volta' },
-  'results.drivenSlower': {
-    en: '{gap} s slower than the estimate',
-    'pt-BR': '{gap} s mais lenta que a estimativa',
-  },
-  'results.drivenFaster': {
-    en: '{gap} s faster than the estimate',
-    'pt-BR': '{gap} s mais rápida que a estimativa',
-  },
-  'results.drivenSame': { en: 'the same as the estimate', 'pt-BR': 'igual à estimativa' },
+  // No difference in seconds beside it: most of that would be how the import
+  // works. `sessionLaps.test.ts` holds the figure to what it measures.
   'results.drivenNote': {
-    en: 'Timed by the clock in your GPS file, to about a tenth or two. The estimate takes the path you drove as the middle of the track.',
+    en: 'By the clock in your GPS file. The estimate is not a target for it: it takes the path you drove as the middle of the track, which opens up the corners. In simulated sessions that alone made it up to 7 s quicker than the driver.',
     'pt-BR':
-      'Medida pelo relógio do seu arquivo de GPS, com precisão de um ou dois décimos. A estimativa usa o caminho que você fez como o meio da pista.',
+      'Pelo relógio do seu arquivo de GPS. A estimativa não é uma meta para ela: usa o caminho que você fez como o meio da pista, o que abre as curvas. Em sessões simuladas, só isso já a deixou até 7 s mais rápida que o piloto.',
   },
   'results.trackLength': { en: 'Length', 'pt-BR': 'Extensão' },
   'results.maxSpeed': { en: 'Fastest', 'pt-BR': 'Máxima' },
@@ -58,15 +51,13 @@ export const results = defineMessages({
     en: 'This kart takes the whole lap flat out.',
     'pt-BR': 'Este kart faz a volta inteira de pé embaixo.',
   },
+  // The same for every track, because none of them says where that line is: a
+  // mapped outline begins where somebody began to draw it, a GPS session is cut
+  // on whichever straight suits, and neither a file nor a link keeps which it was.
   'results.tableNote': {
-    en: 'Distances count from the start line, along the racing line.',
-    'pt-BR': 'As distâncias contam da linha de largada, ao longo da trajetória.',
-  },
-  // A mapped outline begins wherever whoever drew it began.
-  'results.tableNoteMapped': {
-    en: 'Distances count along the racing line, from the start marked on this map. That is not the start line painted on the track.',
+    en: 'Distances count along the racing line, from the start marked on the map. The start line painted on the track may be somewhere else.',
     'pt-BR':
-      'As distâncias contam ao longo da trajetória, a partir da largada marcada neste mapa. Ela não é a linha de largada pintada na pista.',
+      'As distâncias contam ao longo da trajetória, a partir da largada marcada no mapa. A linha de largada pintada na pista pode estar em outro lugar.',
   },
 
   'results.copy': { en: 'Copy', 'pt-BR': 'Copiar' },
@@ -104,6 +95,11 @@ export const results = defineMessages({
   'results.edgeGapNote': {
     en: 'At its closest, the side of the kart is {gap} cm from the edge.',
     'pt-BR': 'No ponto mais próximo, a lateral do kart fica a {gap} cm da borda.',
+  },
+  'results.widthNote': {
+    en: 'The map does not say how wide the track is, so {width} m is an estimate. The distance to the edge and the lap time depend on it.',
+    'pt-BR':
+      'O mapa não diz qual é a largura da pista, então {width} m é uma estimativa. A distância até a borda e o tempo de volta dependem dela.',
   },
   'results.solverLabel': { en: 'Solver: {solver}', 'pt-BR': 'Solver: {solver}' },
 

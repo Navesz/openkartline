@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('opens on a real circuit, already solved, with nothing in the way of the line', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Know where to brake.' })).toBeVisible()
   await expect(page.getByRole('img', { name: `${OPENING.name} layout` })).toBeVisible()
   await expect(page.getByText('Runs in your browser')).toBeVisible()
   await expect(page.locator('.control-point')).toHaveCount(0)

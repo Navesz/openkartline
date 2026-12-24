@@ -142,7 +142,7 @@ for (const phone of PHONES) {
     await page.getByRole('button', { name: 'Watch the lap' }).click()
     await expect(page.locator('.playback-bar')).toBeVisible()
     await check('playing the lap back', { texts: 90, controls: 40 })
-    await page.getByRole('button', { name: 'Watch the lap' }).click()
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
 
     await page.locator('.corner-marker').first().click()
     await expect(page.locator('.map-readout')).toBeVisible()

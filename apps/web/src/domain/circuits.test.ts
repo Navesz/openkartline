@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { parseProject } from '../services/projectFile'
 import { CIRCUITS, circuitSlug } from './circuits'
 import { catmullRomClosed, pathLength, segmentsIntersect } from './geometry'
-import { DEFAULT_KART, DEFAULT_MARGIN_M, KART_PRESETS, PRESETS, toKartInput } from './presets'
+import {
+  DEFAULT_KART,
+  DEFAULT_MARGIN_M,
+  KART_PRESETS,
+  PRESETS,
+  toKartInput,
+  widthIsEstimate,
+} from './presets'
 import { simulateInBrowser } from './simulator'
 import { stationCountFor } from './stations'
 import { buildCanonicalTrackGeometry } from './trackGeometry'
@@ -41,6 +48,8 @@ describe('the real circuits', () => {
     const { track } = parseProject(fileOf(key))
     expect(PRESETS[key]).toEqual(track)
     expect(track.attribution).toBe('© OpenStreetMap contributors · ODbL 1.0')
+    // The map gives none, and the app says so for as long as it is this one.
+    expect(widthIsEstimate(track)).toBe(true)
     expect(CIRCUITS[key].country).toMatch(/^[A-Z]{2}$/)
   })
 

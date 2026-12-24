@@ -282,6 +282,21 @@ describe('the pickers say what is actually loaded', () => {
     const { container } = renderPanel({ kart: edited })
     const picker = container.querySelector('#kart-preset') as HTMLSelectElement
     expect(picker.value).toBe('')
+    expect(picker.selectedOptions[0].textContent).toBe('Custom')
+    // Those are the figures of a class, and this kart is in none.
+    expect(container.querySelector('.preset-note')).toBeNull()
+  })
+
+  it('calls the kart it opens with an example, which nobody typed and no class publishes', () => {
+    const { container } = renderPanel({ kart: DEFAULT_KART })
+    const picker = container.querySelector('#kart-preset') as HTMLSelectElement
+    expect(picker.selectedOptions[0].textContent).toBe('Example kart')
+    expect(container.querySelector('.preset-note')).toHaveTextContent('Not a real class.')
+  })
+
+  it('says where the figures of a class are from', () => {
+    const { container } = renderPanel({ kart: toKartInput(KART_PRESETS.senior) })
+    expect(container.querySelector('.preset-note')).toHaveTextContent(/published figures/)
   })
 
   it('does not name a circuit for a track that is not a preset', () => {
@@ -735,9 +750,21 @@ describe('the track fields', () => {
     expect(onTrack).toHaveBeenCalledWith({ direction: 'counterclockwise' })
   })
 
-  it('credits the source of a track that came with an attribution', () => {
-    renderPanel({ track: PRESETS.voltaRedonda })
-    expect(screen.getByText(/openstreetmap contributors/i)).toBeInTheDocument()
+  it('credits the source of a track that came with an attribution, and says what it lacks', () => {
+    const { container } = renderPanel({ track: PRESETS.voltaRedonda, trackPresetKey: 'voltaRedonda' })
+    const credit = container.querySelector('.track-attribution')
+    expect(credit).toHaveTextContent(/openstreetmap contributors/i)
+    expect(credit).toHaveTextContent('The 8 m width is an estimate')
+    // Its lap is 855 m long, and the circuit people race there is not.
+    expect(credit).toHaveTextContent('This is the short layout.')
+    expect(PRESETS.voltaRedonda.name).toContain('(traçado curto)')
+  })
+
+  it('has no Tab stop on a file input, which shows nothing when it is focused', () => {
+    const { container } = renderPanel()
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]')
+    expect(inputs).toHaveLength(2)
+    for (const input of inputs) expect(input.tabIndex).toBe(-1)
   })
 })
 

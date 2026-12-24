@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, MapPin, Trash2 } from 'lucide-react'
-import { KART_PRESETS, kartPresetKeyFor, toKartInput } from '../domain/presets'
+import { isExampleKart, KART_PRESETS, kartPresetKeyFor, toKartInput } from '../domain/presets'
 import type { KartInput, Point, ResultNote, TrackInput, ValidationIssue } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
 import { noteForError } from '../domain/localisedError'
@@ -228,6 +228,8 @@ export function ControlPanel({
     setPointIndex((current) => Math.max(0, Math.min(track.centerline.length - 1, current)))
   }
   const selectedPoint = track.centerline[pointIndex]
+  const classKey = kartPresetKeyFor(kart)
+  const isExample = isExampleKart(kart)
 
   return (
     <aside className="control-panel" aria-label={t('panel.ariaConfig')}>
@@ -256,6 +258,9 @@ export function ControlPanel({
             type="file"
             accept="image/png,image/jpeg"
             className="visually-hidden"
+            // The button above opens it. A stop of its own would be a Tab with
+            // nothing on screen to show for it.
+            tabIndex={-1}
             aria-label={t('panel.importTrackImageAria')}
             onChange={(event) => {
               const file = event.target.files?.[0]
@@ -268,6 +273,7 @@ export function ControlPanel({
             type="file"
             accept=".gpx,.csv,application/gpx+xml,text/csv"
             className="visually-hidden"
+            tabIndex={-1}
             aria-label={t('panel.importGpsAria')}
             onChange={(event) => {
               const file = event.target.files?.[0]
@@ -438,13 +444,13 @@ export function ControlPanel({
           <span className="select-wrap">
             <select
               id="kart-preset"
-              value={kartPresetKeyFor(kart)}
+              value={classKey}
               onChange={(event) => {
                 const preset = KART_PRESETS[event.target.value]
                 if (preset) onKart(toKartInput(preset))
               }}
             >
-              <option value="">{t('panel.custom')}</option>
+              <option value="">{t(isExample ? 'panel.exampleKart' : 'panel.custom')}</option>
               {Object.entries(KART_PRESETS).map(([key, preset]) => (
                 <option key={key} value={key}>
                   {t(preset.labelKey)}
@@ -456,7 +462,9 @@ export function ControlPanel({
         </label>
         {/* Outside the label: inside it, this text joins the select's accessible
             name and collides with the "Potência" field below. */}
-        <p className="preset-note">{t('panel.presetNote')}</p>
+        {(classKey || isExample) && (
+          <p className="preset-note">{t(classKey ? 'panel.presetNote' : 'panel.exampleKartNote')}</p>
+        )}
         <div className="two-columns">
           <NumberField
             id="power"
