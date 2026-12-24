@@ -10,6 +10,9 @@ export const DEFAULT_KART: KartInput = {
   brakeDecelMps2: 7.5,
 }
 
+/** The driver's own buffer to the edge, on top of half a kart, in metres. */
+export const DEFAULT_MARGIN_M = 0.15
+
 export const PRESETS: Record<string, TrackInput> = {
   technical: {
     name: 'Aurora Circuit',

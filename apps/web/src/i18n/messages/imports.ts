@@ -22,8 +22,24 @@ export const imports = defineMessages({
     'pt-BR': 'O trajeto tem {length} m — curto demais para uma pista.',
   },
   'imports.trackTooLong': {
-    en: 'The track log is {length} km — longer than expected for karting.',
-    'pt-BR': 'O trajeto tem {length} km — acima do esperado para kart.',
+    en: 'The track log is {length} km long, and no repeated lap was found in it. If it holds several laps, cut one out and import that.',
+    'pt-BR':
+      'O trajeto tem {length} km e nenhuma volta repetida foi encontrada nele. Se ele tiver várias voltas, recorte uma e importe só ela.',
+  },
+  'imports.noFullLap': {
+    en: 'There is no full lap in this file: it ends {gap} m from where it starts. Record from one crossing of the start line to the next, or longer.',
+    'pt-BR':
+      'Não há uma volta completa neste arquivo: ele termina a {gap} m de onde começa. Grave de uma passagem pela linha de largada até a seguinte, ou mais.',
+  },
+  'imports.noLoop': {
+    en: 'There is no lap in this file: the trace never goes round a circuit. A drive along the pit lane looks like this.',
+    'pt-BR':
+      'Não há uma volta neste arquivo: o trajeto não contorna uma pista. Uma passagem pelos boxes fica assim.',
+  },
+  'imports.severalLaps': {
+    en: 'This file seems to contain several laps, but they could not be told apart. Cut one lap out of it and import that.',
+    'pt-BR':
+      'Este arquivo parece conter várias voltas, mas não foi possível separá-las. Recorte uma volta e importe só ela.',
   },
   'imports.simplifiedTooFewPoints': {
     en: 'The simplified track log has fewer than 4 points; record a complete lap.',
