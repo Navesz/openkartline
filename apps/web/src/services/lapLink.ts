@@ -19,7 +19,7 @@ import { parseProject, toProject } from './projectFile'
  *
  * Two forms, of the same parameters. A shipped circuit goes by name, short
  * enough to type: `#track=adria&kart=senior`. Any other track carries its
- * points: `#line=…&name=…&turns=cw&width=8&check=…`. What equals the app's own
+ * points: `#check=…&line=…&name=…&turns=cw&width=8`. What equals the app's own
  * defaults is left out. The photo is never in it, nor is any time or date.
  *
  * docs/DATA_FORMATS.md is the reference, and ADR 0006 says why it is this way.
@@ -49,6 +49,8 @@ const KART_FIELDS = {
 const LAP_NAMES = ['track', 'line', 'points', 'kart', ...Object.keys(KART_FIELDS), 'margin']
 /** What only says more about a lap. */
 const DETAIL_NAMES = ['name', 'turns', 'width', 'credit']
+/** All that a link still short enough to type by hand has in it. */
+const TYPED_NAMES = ['track', 'kart']
 
 const corrupt = () => new LocalisedError({ key: 'share.linkDamaged' })
 
@@ -214,7 +216,8 @@ export function lapFragment({ track, kart, safetyMarginM }: SharedLap, presets =
     params.set('turns', track.direction === 'clockwise' ? 'cw' : 'ccw')
   if (track.widthM !== drawn?.widthM) params.set('width', String(track.widthM))
   // The credit goes where the shape goes: sending the link hands the shape on.
-  if (track.attribution && track.attribution !== drawn?.attribution) params.set('credit', track.attribution)
+  // A circuit that goes by name has its own at the other end.
+  if (track.attribution && !drawn?.attribution) params.set('credit', track.attribution)
 
   const kartKey = kartPresetKeyFor(kart)
   if (kartKey) params.set('kart', linkName(kartKey))
@@ -222,8 +225,9 @@ export function lapFragment({ track, kart, safetyMarginM }: SharedLap, presets =
     for (const [name, field] of Object.entries(KART_FIELDS))
       if (kart[field] !== DEFAULT_KART[field]) params.set(name, String(kart[field]))
   if (safetyMarginM !== DEFAULT_MARGIN_M) params.set('margin', String(safetyMarginM))
-  if (shape === null) params.set('check', checkOf(params))
-  return params.toString()
+  if ([...params.keys()].every((name) => TYPED_NAMES.includes(name))) return params.toString()
+  // First, so that a link cut anywhere after it still has it, and is refused.
+  return `check=${checkOf(params)}&${params}`
 }
 
 /**
@@ -235,18 +239,20 @@ export function lapFragment({ track, kart, safetyMarginM }: SharedLap, presets =
  */
 export function readLapFragment(fragment: string): SharedLap | null {
   const text = fragment.replace(/^#/, '')
-  if (!new RegExp(`(^|&)(${LAP_NAMES.join('|')})=`).test(text)) return null
+  if (!new RegExp(`(^|&)(${[...LAP_NAMES, 'check'].join('|')})=`).test(text)) return null
   if (text.length > MAX_FRAGMENT_CHARS) throw new LocalisedError({ key: 'share.linkTooLong' })
   const params = new URLSearchParams(text)
 
   const steps = params.get('line')
   const exact = params.get('points')
+  const check = params.get('check')
+  // A link typed by hand has none, and none is asked of it unless it has points.
+  if (check === null ? steps !== null || exact !== null : check !== checkOf(params)) throw corrupt()
   let drawn: TrackInput
   if (steps === null && exact === null) {
     const preset = circuitNamed(params.get('track'))
     drawn = { ...preset, centerline: clonePoints(preset.centerline) }
   } else {
-    if (params.get('check') !== checkOf(params)) throw corrupt()
     drawn = {
       name: '',
       direction: 'clockwise',
@@ -266,7 +272,8 @@ export function readLapFragment(fragment: string): SharedLap | null {
     name: params.get('name') ?? drawn.name,
     direction: turns === null ? drawn.direction : turns === 'cw' ? 'clockwise' : 'counterclockwise',
     widthM: number('width', drawn.widthM),
-    ...(params.has('credit') ? { attribution: params.get('credit')! } : {}),
+    // The licence of a listed circuit is not for a link to change.
+    ...(params.has('credit') && !drawn.attribution ? { attribution: params.get('credit')! } : {}),
   }
   const kartName = params.get('kart')
   const kart =

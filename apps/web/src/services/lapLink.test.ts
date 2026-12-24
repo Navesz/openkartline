@@ -65,9 +65,21 @@ describe('a link to a shipped circuit', () => {
     )
     expect(lapFragment(lapOn(PRESETS.voltaRedonda))).toBe('track=volta-redonda')
     expect(lapFragment(lapOn(PRESETS.fozDoIguacu))).toBe('track=foz-do-iguacu')
-    expect(lapFragment(lapOn(PRESETS.adria, { ...DEFAULT_KART, driverMassKg: 82 }))).toBe(
-      'track=adria&driver=82',
+    // Nobody types a check, and nobody has to.
+    expect(readLapFragment('track=adria&driver=82')).toEqual(
+      kept(lapOn(PRESETS.adria, { ...DEFAULT_KART, driverMassKg: 82 })),
     )
+  })
+
+  it('keeps the credit of the circuit, whatever the link says about it', () => {
+    const { attribution } = PRESETS.genk
+    expect(attribution).toMatch(/OpenStreetMap/)
+    for (const credit of ['', 'Mine'])
+      expect(readLapFragment(`track=genk&credit=${credit}`)!.track.attribution).toBe(attribution)
+    const renamed = { ...PRESETS.genk, attribution: 'Mine' }
+    expect(lapFragment(lapOn(renamed))).toBe('track=genk')
+    // A made-up one has none to lose.
+    expect(readLapFragment('track=oval&credit=Mine')!.track.attribution).toBe('Mine')
   })
 
   it.each(Object.keys(PRESETS))('opens %s with every kart class as it was sent', (key) => {
@@ -123,10 +135,10 @@ describe('a link to a track of your own', () => {
 
   it('stays under 4 kB for 120 points, and well under when they are to the centimetre', () => {
     const plain = lapFragment(lapOn(ownTrack(120, 2)))
-    expect(plain).toMatch(/^line=/)
+    expect(plain).toMatch(/&line=/)
     expect(plain.length).toBeLessThan(1_000)
     const exact = lapFragment(lapOn(ownTrack(120, 15)))
-    expect(exact).toMatch(/^points=/)
+    expect(exact).toMatch(/&points=/)
     expect(exact.length).toBeLessThan(4_000)
   })
 
@@ -159,12 +171,12 @@ describe('a link to a track of your own', () => {
     const fragment = lapFragment(lapOn(track))
     expect(fragment).toBe(lapFragment(lapOn(ownTrack(20, 2))))
     expect([...new URLSearchParams(fragment).keys()]).toEqual([
+      'check',
       'line',
       'name',
       'turns',
       'width',
       'credit',
-      'check',
     ])
     expect(readLapFragment(fragment)!.track).not.toHaveProperty('background')
   })
@@ -172,15 +184,26 @@ describe('a link to a track of your own', () => {
 
 describe('a link that is not whole', () => {
   const whole = lapFragment(lapOn(ownTrack(40, 2)))
+  /** A listed circuit with figures typed in: every one of them has a default to fall back on. */
+  const typed = lapFragment({
+    track: { ...PRESETS.genk, widthM: 10 },
+    kart: { ...DEFAULT_KART, driverMassKg: 81.5 },
+    safetyMarginM: 0.35,
+  })
 
-  it('is refused wherever it was cut', () => {
-    // A messenger that ends the link early must not open as a shorter track.
-    for (let length = 'line='.length; length < whole.length; length += 1)
-      expect(reasons(whole.slice(0, length)), `cut at ${length}`).toEqual(['share.linkDamaged'])
+  it.each([
+    ['with its points', whole],
+    ['with typed figures', typed],
+  ])('is refused wherever it was cut: %s', (_, link) => {
+    // A messenger that ends the link early must not open as a shorter track, or
+    // as the same one with a driver of 81 kg and no margin.
+    expect(reasons(link)).toEqual([])
+    for (let length = 'check='.length; length < link.length; length += 1)
+      expect(reasons(link.slice(0, length)), `cut at ${length}`).toEqual(['share.linkDamaged'])
   })
 
   it('is refused with any one character changed', () => {
-    for (let at = 'line='.length; at < whole.length; at += 7) {
+    for (let at = whole.indexOf('line=') + 'line='.length; at < whole.length; at += 7) {
       const other = whole[at] === 'A' ? 'B' : 'A'
       const changed = whole.slice(0, at) + other + whole.slice(at + 1)
       expect(reasons(changed), `changed at ${at}`).not.toEqual([])
@@ -233,7 +256,7 @@ describe('a hostile link', () => {
       const centerline = lap.track.centerline.map((point) => ({ ...point }))
       centerline[2].y = value
       const fragment = lapFragment({ ...lap, track: { ...lap.track, centerline } })
-      expect(fragment).toMatch(/^points=/)
+      expect(fragment).toMatch(/&points=/)
       expect(reasons(fragment)).toEqual(['project.invalidNumber'])
     }
   })
@@ -267,7 +290,7 @@ describe('a hostile link', () => {
 
 describe('a fragment that is not a lap', () => {
   it('is left alone', () => {
-    for (const fragment of ['', '#', '#workspace', '#name=x', '#:~:text=track', '#racetrack=1', '#check=1'])
+    for (const fragment of ['', '#', '#workspace', '#name=x', '#:~:text=track', '#racetrack=1'])
       expect(readLapFragment(fragment), fragment).toBeNull()
   })
 })
