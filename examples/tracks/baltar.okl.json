@@ -3,11 +3,11 @@
   "project": {
     "name": "Kartódromo de Baltar",
     "created_at": "2026-08-10T00:00:00.000Z",
-    "updated_at": "2026-08-10T00:00:00.000Z"
+    "updated_at": "2026-12-24T00:00:00.000Z"
   },
   "track": {
     "coordinate_system": "local_cartesian_m",
-    "direction": "counterclockwise",
+    "direction": "clockwise",
     "width_m": 8.0,
     "attribution": "© OpenStreetMap contributors · ODbL 1.0",
     "raw_centerline": [

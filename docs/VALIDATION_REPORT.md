@@ -125,7 +125,7 @@ exports through the same adapter the app uses to call the engine.
 |---|---:|---:|---:|---:|---:|
 | Circle fixture | 12 | 4 | 9.34 s | 0 ms | **0** |
 | Adria Karting Raceway | 200 | 5 | 73.79 s | 819 ms | 1.11% |
-| Kartódromo de Baltar | 200 | 5 | 64.25 s | 181 ms | 0.28% |
+| Kartódromo de Baltar | 200 | 5 | 64.69 s | 306 ms | 0.47% |
 | Kartódromo de Castelo Branco | 200 | 5 | 68.16 s | 438 ms | 0.64% |
 | Circuito Aurora | 200 | 5 | 23.52 s | 341 ms | 1.47% |
 | Kartódromo Internacional de Volta Redonda | 200 | 5 | 53.42 s | 174 ms | 0.33% |
@@ -134,6 +134,10 @@ exports through the same adapter the app uses to call the engine.
 The circle is unmoved because every shift of a uniformly sampled circle is an
 exact symmetry of it, which isolates the effect to the shape rather than to the
 mechanism.
+
+Baltar's rows, here and in the three tables below, were measured again on
+2026-12-24. The circuit file had it driven the wrong way round, and correcting
+that changes its lap. The script printed every other row as it stands.
 
 An earlier revision of this section blamed the path solver. That was wrong, and
 not for want of a control. The revision that made the claim had already set
@@ -144,7 +148,7 @@ with it running, and misread that row. The same control on every track above:
 | Track | Start indices | No solver | Termination | Default | Termination |
 |---|---:|---:|---|---:|---|
 | Adria Karting Raceway | 5 | 0.36% | `skipped` | 1.11% | `iteration_limit` |
-| Kartódromo de Baltar | 5 | 0.98% | `skipped` | 0.28% | `iteration_limit` |
+| Kartódromo de Baltar | 5 | 0.72% | `skipped` | 0.47% | `iteration_limit` |
 | Kartódromo de Castelo Branco | 5 | 0.39% | `skipped` | 0.64% | `iteration_limit` |
 | Circuito Aurora | 5 | 1.50% | `skipped` | 1.47% | `iteration_limit` |
 | Kartódromo Internacional de Volta Redonda | 5 | 0.36% | `skipped` | 0.33% | `iteration_limit` |
@@ -161,7 +165,7 @@ not exactly start-free itself — carries that into the lap time:
 | Track | Start indices | Centreline length moves | Mean width moves |
 |---|---:|---:|---:|
 | Adria Karting Raceway | 5 | 3.7e-04 | 7.2e-04 |
-| Kartódromo de Baltar | 5 | 2.5e-04 | 4.1e-04 |
+| Kartódromo de Baltar | 5 | 2.3e-04 | 3.4e-04 |
 | Kartódromo de Castelo Branco | 5 | 1.1e-04 | 2.0e-04 |
 | Circuito Aurora | 5 | 4.3e-04 | 2.0e-04 |
 | Kartódromo Internacional de Volta Redonda | 5 | 1.4e-04 | 6.1e-04 |
@@ -195,7 +199,7 @@ documented as a smoothing setting:
 | Track | Lap at 20 | Lap at 60 | Lap at 200 | Run at 200 |
 |---|---:|---:|---:|---|
 | Adria Karting Raceway | 73.79 s | 73.30 s | 72.78 s | 200 iterations, `iteration_limit` |
-| Kartódromo de Baltar | 64.25 s | 64.04 s | 63.90 s | 200 iterations, `iteration_limit` |
+| Kartódromo de Baltar | 64.69 s | 64.31 s | 64.17 s | 200 iterations, `iteration_limit` |
 | Kartódromo de Castelo Branco | 68.16 s | 67.65 s | 66.56 s | 200 iterations, `iteration_limit` |
 | Circuito Aurora | 23.52 s | 23.41 s | 23.31 s | 200 iterations, `iteration_limit` |
 | Kartódromo Internacional de Volta Redonda | 53.42 s | 53.25 s | 53.20 s | 200 iterations, `iteration_limit` |
