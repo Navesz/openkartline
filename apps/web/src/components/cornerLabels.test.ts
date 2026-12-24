@@ -7,39 +7,56 @@ import { stationCountFor } from '../domain/stations'
 import { placeCornerLabels, startLabelSide } from './cornerLabels'
 
 const laps = Object.entries(PRESETS).flatMap(([key, track]) =>
-  [DEFAULT_KART, toKartInput(KART_PRESETS.senior)].map((kart) => ({ key, track, kart })),
+  [DEFAULT_KART, toKartInput(KART_PRESETS.senior)].flatMap((kart) =>
+    [
+      { screen: 'a desktop', width: 770, height: 480 },
+      { screen: 'a phone', width: 368, height: 300 },
+    ].map((map) => ({ key, track, kart, ...map })),
+  ),
 )
 
 describe('where the corner numbers go', () => {
-  it.each(laps)('on $key they cover neither the road nor each other', ({ track, kart }) => {
-    const { samples } = simulateInBrowser({
-      track,
-      kart,
-      settings: { safetyMarginM: 0.15, sampleCount: stationCountFor(track) },
-    })
-    const xs = track.centerline.map((point) => point.x)
-    const ys = track.centerline.map((point) => point.y)
-    // An 11 px number on a map 770 px wide and 480 px high, fitted to the track.
-    const scale = Math.min(
-      770 / (Math.max(...xs) - Math.min(...xs) + 28),
-      480 / (Math.max(...ys) - Math.min(...ys) + 28),
-    )
-    const radius = 11 / scale
-    const labels = placeCornerLabels(lapCorners(samples), samples, track.widthM / 2, radius)
-
-    expect(labels.length).toBeGreaterThan(2)
-    labels.forEach(({ position }, index) => {
-      const toRoad =
-        Math.min(...samples.map((sample) => distance(sample.center, position))) - track.widthM / 2
-      expect(toRoad).toBeGreaterThan(radius * 0.7)
-      for (const other of labels.slice(index + 1)) {
-        expect(distance(other.position, position)).toBeGreaterThan(radius * 1.8)
+  it.each(laps)(
+    'on $key, on $screen, they cover neither the road nor each other, and stay on the map',
+    ({ track, kart, width, height }) => {
+      const { samples } = simulateInBrowser({
+        track,
+        kart,
+        settings: { safetyMarginM: 0.15, sampleCount: stationCountFor(track) },
+      })
+      // The whole track in view, as the map opens, with numbers 11 px across the radius.
+      const xs = track.centerline.map((point) => point.x)
+      const ys = track.centerline.map((point) => point.y)
+      const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2
+      const extent = (values: number[]) => Math.max(...values) - Math.min(...values) + 28
+      const scale = Math.min(width / extent(xs), height / extent(ys))
+      const radius = 11 / scale
+      const area = {
+        x: middle(xs) - width / scale / 2,
+        y: middle(ys) - height / scale / 2,
+        width: width / scale,
+        height: height / scale,
       }
-    })
-  })
+      const labels = placeCornerLabels(lapCorners(samples), samples, track.widthM / 2, radius, area)
+
+      expect(labels.length).toBeGreaterThan(2)
+      labels.forEach(({ position }, index) => {
+        const toRoad =
+          Math.min(...samples.map((sample) => distance(sample.center, position))) - track.widthM / 2
+        expect(toRoad).toBeGreaterThan(radius * 0.7)
+        expect(position.x - area.x).toBeGreaterThan(radius)
+        expect(area.x + area.width - position.x).toBeGreaterThan(radius)
+        expect(position.y - area.y).toBeGreaterThan(radius)
+        expect(area.y + area.height - position.y).toBeGreaterThan(radius)
+        for (const other of labels.slice(index + 1)) {
+          expect(distance(other.position, position)).toBeGreaterThan(radius * 1.8)
+        }
+      })
+    },
+  )
 
   it('has nowhere to put them without a lap', () => {
-    expect(placeCornerLabels([], [], 4, 2)).toEqual([])
+    expect(placeCornerLabels([], [], 4, 2, { x: 0, y: 0, width: 10, height: 10 })).toEqual([])
   })
 })
 

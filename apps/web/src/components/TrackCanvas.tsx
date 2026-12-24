@@ -12,7 +12,7 @@ import { imagePixelsFromWorld, scaleFromCalibration } from '../domain/trackImage
 import type { DriveMode, LapSample, Point, ResultNote, SimulationResult, TrackInput } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
 import { useElementSize } from '../hooks/useElementSize'
-import { placeCornerLabels, startLabelSide } from './cornerLabels'
+import { placeCornerLabels, startLabelSide, type MapArea } from './cornerLabels'
 
 /**
  * Target spacing along the control polyline, in metres, used to pick how many
@@ -57,13 +57,6 @@ interface TrackCanvasProps {
   onCalibrate: (pixelDistance: number, realMeters: number) => void
 }
 
-interface ViewBox {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
 const MODE_COLORS = { brake: '#ff5c4d', coast: '#ffd166', throttle: '#6ee7a8' }
 
 /** Marks that are read, not measured, are sized on screen and not in metres. */
@@ -94,7 +87,7 @@ const MODE_DASHES: Record<keyof typeof MODE_COLORS, [number, number] | undefined
   throttle: undefined,
 }
 
-function fitPoints(points: Point[]): ViewBox {
+function fitPoints(points: Point[]): MapArea {
   const xs = points.map((point) => point.x)
   const ys = points.map((point) => point.y)
   const minX = Math.min(...xs)
@@ -104,6 +97,19 @@ function fitPoints(points: Point[]): ViewBox {
   const width = Math.max(40, maxX - minX + 28)
   const height = Math.max(40, maxY - minY + 28)
   return { x: (minX + maxX - width) / 2, y: (minY + maxY - height) / 2, width, height }
+}
+
+/** What the surface shows: the view box, and the bands its shape leaves on either side. */
+function shownArea(view: MapArea, surface: { width: number; height: number }): MapArea {
+  const scale = Math.min(surface.width / view.width, surface.height / view.height)
+  const width = surface.width / scale
+  const height = surface.height / scale
+  return {
+    x: view.x + (view.width - width) / 2,
+    y: view.y + (view.height - height) / 2,
+    width,
+    height,
+  }
 }
 
 /**
@@ -118,7 +124,7 @@ function fitPoints(points: Point[]): ViewBox {
  * 1280x720 desktop came to rest 14 px below the cursor, pan ran slower than the
  * hand along that axis, and a calibration span along it measured short.
  */
-function surfaceFrame(rect: DOMRect, view: ViewBox) {
+function surfaceFrame(rect: DOMRect, view: MapArea) {
   const scale = Math.min(rect.width / view.width, rect.height / view.height)
   return {
     /** CSS pixels per world metre, the same on both axes. */
@@ -129,7 +135,7 @@ function surfaceFrame(rect: DOMRect, view: ViewBox) {
 }
 
 /** Client coordinates to world metres, through the frame above. */
-function worldAt(rect: DOMRect, view: ViewBox, clientX: number, clientY: number): Point {
+function worldAt(rect: DOMRect, view: MapArea, clientX: number, clientY: number): Point {
   const frame = surfaceFrame(rect, view)
   return {
     x: view.x + (clientX - frame.left) / frame.scale,
@@ -215,19 +221,18 @@ export function TrackCanvas({
   // World frame of the background image: origin at (0, 0), metres per pixel.
   const imageWidthM = background ? background.imageWidthPx * imageScale : null
   const imageHeightM = background ? background.imageHeightPx * imageScale : null
-  const imageCorners = (width: number, height: number): Point[] => [
-    { x: 0, y: 0 },
-    { x: width, y: 0 },
-    { x: width, y: height },
-    { x: 0, y: height },
-  ]
-  /** Everything the viewport has to frame: the lap, plus the photo if there is one. */
-  const fitTargets = () =>
-    imageWidthM !== null && imageHeightM !== null
-      ? [...track.centerline, ...imageCorners(imageWidthM, imageHeightM)]
-      : track.centerline
+  /** The view that frames everything there is: the lap, plus the photo if there is one. */
+  const fitted = useMemo(
+    () =>
+      fitPoints(
+        imageWidthM !== null && imageHeightM !== null
+          ? [...track.centerline, { x: 0, y: 0 }, { x: imageWidthM, y: imageHeightM }]
+          : track.centerline,
+      ),
+    [imageHeightM, imageWidthM, track.centerline],
+  )
 
-  const [viewBox, setViewBox] = useState(() => fitPoints(fitTargets()))
+  const [viewBox, setViewBox] = useState(fitted)
   /**
    * The pointer that owns each gesture, not just what it is doing. A bare index
    * meant a second finger landing on another control point overwrote it, and
@@ -239,7 +244,7 @@ export function TrackCanvas({
     pointerId: number
     clientX: number
     clientY: number
-    view: ViewBox
+    view: MapArea
   } | null>(null)
   /** Whether this drag has already pushed its undo checkpoint. */
   const dragCheckpointed = useRef(false)
@@ -268,26 +273,27 @@ export function TrackCanvas({
 
   /** CSS pixels per metre at the current zoom. */
   const scale = Math.min(surface.width / viewBox.width, surface.height / viewBox.height)
-  /** What the surface shows: the view, and the bands its shape leaves on either side. */
-  const visible: ViewBox = {
-    x: viewBox.x + (viewBox.width - surface.width / scale) / 2,
-    y: viewBox.y + (viewBox.height - surface.height / scale) / 2,
-    width: surface.width / scale,
-    height: surface.height / scale,
-  }
   /** A length on screen, in the metres the drawing is made of. */
   const px = (pixels: number) => pixels / scale
   const lineWidth = Math.max(LINE_WIDTH_M, px(MIN_LINE_PX))
   const labelRadius = px(LABEL_RADIUS_PX)
   const labels = useMemo(
     () =>
-      result && lineFits ? placeCornerLabels(corners, result.samples, track.widthM / 2, labelRadius) : [],
-    [corners, labelRadius, lineFits, result, track.widthM],
+      result && lineFits
+        ? placeCornerLabels(
+            corners,
+            result.samples,
+            track.widthM / 2,
+            labelRadius,
+            shownArea(fitted, surface),
+          )
+        : [],
+    [corners, fitted, labelRadius, lineFits, result, surface, track.widthM],
   )
   const activeCorner = result ? cornerAt(corners, selectedSample, result.samples.length) : null
   const scaleBarM = scaleBarLength(scale)
 
-  const fitAll = () => setViewBox(fitPoints(fitTargets()))
+  const fitAll = () => setViewBox(fitted)
 
   /**
    * Re-frame when App says the geometry was replaced -- adjusted while
@@ -466,70 +472,72 @@ export function TrackCanvas({
       tabIndex={-1}
       aria-label={t('canvas.sectionLabel')}
     >
-      <div className="track-heading">
-        <h2>{track.name}</h2>
-        <p>
-          {result && lineFits && <span>{n(result.trackLengthM)} m</span>}
-          <span>{t(track.direction === 'clockwise' ? 'panel.clockwise' : 'panel.counterclockwise')}</span>
-        </p>
-      </div>
-      <div className="canvas-toolbar" role="toolbar" aria-label={t('canvas.toolbarLabel')}>
-        {editing ? (
-          <>
-            <button
-              className={tool === 'edit' ? 'active' : ''}
-              aria-pressed={tool === 'edit'}
-              onClick={() => onToolChange('edit')}
-              title={t('canvas.toolEditTitle')}
-            >
-              <Spline size={16} /> {t('canvas.toolEdit')}
-            </button>
-            <button
-              className={tool === 'add' ? 'active' : ''}
-              aria-pressed={tool === 'add'}
-              onClick={() => onToolChange('add')}
-              disabled={track.centerline.length >= INPUT_LIMITS.controlPointsMax}
-              title={t('canvas.toolAddTitle')}
-            >
-              <Plus size={16} /> {t('canvas.toolAdd')}
-            </button>
-            {background && (
+      <div className="track-top">
+        <div className="track-heading">
+          <h2>{track.name}</h2>
+          <p>
+            {result && lineFits && <span>{n(result.trackLengthM)} m</span>}
+            <span>{t(track.direction === 'clockwise' ? 'panel.clockwise' : 'panel.counterclockwise')}</span>
+          </p>
+        </div>
+        <div className="canvas-toolbar" role="toolbar" aria-label={t('canvas.toolbarLabel')}>
+          {editing ? (
+            <>
               <button
-                className={tool === 'calibrate' ? 'active' : ''}
-                aria-pressed={tool === 'calibrate'}
-                onClick={() => {
-                  cancelCalibration()
-                  onToolChange('calibrate')
-                }}
-                title={t('canvas.toolCalibrateTitle')}
+                className={tool === 'edit' ? 'active' : ''}
+                aria-pressed={tool === 'edit'}
+                onClick={() => onToolChange('edit')}
+                title={t('canvas.toolEditTitle')}
               >
-                <Ruler size={16} /> {t('canvas.toolCalibrate')}
+                <Spline size={16} /> {t('canvas.toolEdit')}
               </button>
-            )}
-            {tool === 'edit' && (
               <button
-                className="delete-last"
-                disabled={track.centerline.length <= 4}
-                onClick={() => onPointsChange(track.centerline.slice(0, -1))}
-                title={t('canvas.removeLastTitle')}
+                className={tool === 'add' ? 'active' : ''}
+                aria-pressed={tool === 'add'}
+                onClick={() => onToolChange('add')}
+                disabled={track.centerline.length >= INPUT_LIMITS.controlPointsMax}
+                title={t('canvas.toolAddTitle')}
               >
-                <Trash2 size={16} /> {t('canvas.removeLast')}
+                <Plus size={16} /> {t('canvas.toolAdd')}
               </button>
-            )}
-          </>
-        ) : (
-          <button onClick={() => onToolChange('edit')} title={t('canvas.editTrackTitle')}>
-            <PenLine size={16} /> {t('canvas.editTrack')}
+              {background && (
+                <button
+                  className={tool === 'calibrate' ? 'active' : ''}
+                  aria-pressed={tool === 'calibrate'}
+                  onClick={() => {
+                    cancelCalibration()
+                    onToolChange('calibrate')
+                  }}
+                  title={t('canvas.toolCalibrateTitle')}
+                >
+                  <Ruler size={16} /> {t('canvas.toolCalibrate')}
+                </button>
+              )}
+              {tool === 'edit' && (
+                <button
+                  className="delete-last"
+                  disabled={track.centerline.length <= 4}
+                  onClick={() => onPointsChange(track.centerline.slice(0, -1))}
+                  title={t('canvas.removeLastTitle')}
+                >
+                  <Trash2 size={16} /> {t('canvas.removeLast')}
+                </button>
+              )}
+            </>
+          ) : (
+            <button onClick={() => onToolChange('edit')} title={t('canvas.editTrackTitle')}>
+              <PenLine size={16} /> {t('canvas.editTrack')}
+            </button>
+          )}
+          <button onClick={fitAll} title={t('canvas.fitTitle')}>
+            <Maximize size={16} /> <span className="fit-label">{t('canvas.fit')}</span>
           </button>
-        )}
-        <button onClick={fitAll} title={t('canvas.fitTitle')}>
-          <Maximize size={16} /> {t('canvas.fit')}
-        </button>
-        {editing && (
-          <button className="done" onClick={() => onToolChange('view')} title={t('canvas.doneTitle')}>
-            <Check size={16} /> {t('canvas.done')}
-          </button>
-        )}
+          {editing && (
+            <button className="done" onClick={() => onToolChange('view')} title={t('canvas.doneTitle')}>
+              <Check size={16} /> {t('canvas.done')}
+            </button>
+          )}
+        </div>
       </div>
       <svg
         ref={svgRef}
@@ -595,7 +603,7 @@ export function TrackCanvas({
               side={startLabelSide(
                 { left: startLeft, right: startRight },
                 display,
-                visible,
+                shownArea(viewBox, surface),
                 track.widthM / 2,
                 px(START_WORD_PX),
                 px(26),

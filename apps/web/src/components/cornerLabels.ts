@@ -2,6 +2,18 @@ import type { LapCorner } from '../domain/corners'
 import { distance } from '../domain/geometry'
 import type { LapSample, Point } from '../domain/types'
 
+/** A rectangle of the map, in metres. */
+export interface MapArea {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** How far a point is inside an area, or how far outside, as a negative. */
+const depthInside = (point: Point, area: MapArea) =>
+  Math.min(point.x - area.x, area.x + area.width - point.x, point.y - area.y, area.y + area.height - point.y)
+
 export interface CornerLabel {
   corner: LapCorner
   /** Where the number goes, beside the road. */
@@ -21,22 +33,18 @@ export interface CornerLabel {
 export function startLabelSide(
   ends: { left: Point; right: Point },
   centre: Point[],
-  view: { x: number; y: number; width: number; height: number },
+  view: MapArea,
   halfWidthM: number,
   reachM: number,
   needM: number,
 ): 'left' | 'right' | null {
   const across = Math.max(1e-6, distance(ends.left, ends.right))
   const roomAt = (end: Point, other: Point) => {
-    const x = end.x + ((end.x - other.x) / across) * reachM
-    const y = end.y + ((end.y - other.y) / across) * reachM
-    return Math.min(
-      x - view.x,
-      view.x + view.width - x,
-      y - view.y,
-      view.y + view.height - y,
-      ...centre.map((point) => distance(point, { x, y }) - halfWidthM),
-    )
+    const word = {
+      x: end.x + ((end.x - other.x) / across) * reachM,
+      y: end.y + ((end.y - other.y) / across) * reachM,
+    }
+    return Math.min(depthInside(word, view), ...centre.map((point) => distance(point, word) - halfWidthM))
   }
   const left = roomAt(ends.left, ends.right)
   const right = roomAt(ends.right, ends.left)
@@ -53,16 +61,19 @@ const ALONG = [0, -1.9, 1.9, -3.8, 3.8]
  *
  * Kart circuits fold back on themselves, so the free side of the road changes
  * from corner to corner. Each number tries the places above on both sides and
- * takes the first that is clear of every other piece of road and of the numbers
- * already placed; when none is, the clearest of them.
+ * takes the first that is clear of every other piece of road, of the numbers
+ * already placed and of the edge of the map; when none is, the clearest of them.
  *
- * `radiusM` is the size of a number at the current zoom.
+ * `radiusM` is the size of a number at the current zoom, and `area` the map as
+ * it is when the whole track is in view: against what is in view at the moment,
+ * the numbers would change sides while the map is being dragged.
  */
 export function placeCornerLabels(
   corners: LapCorner[],
   samples: LapSample[],
   halfWidthM: number,
   radiusM: number,
+  area: MapArea,
 ): CornerLabel[] {
   const count = samples.length
   if (count < 3) return []
@@ -90,6 +101,7 @@ export function placeCornerLabels(
     )
     const roomAt = (position: Point) =>
       Math.min(
+        depthInside(position, area),
         ...samples.map((sample) => distance(sample.center, position) - halfWidthM),
         ...placed.map((other) => distance(other, position) - radiusM),
       )
