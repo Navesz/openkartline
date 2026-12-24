@@ -1409,6 +1409,21 @@ footer a {
   .brand small {
     display: none;
   }
+  /* Whatever the font, the name gives way before the page grows wider than the phone. */
+  .brand {
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .brand > span:last-child {
+    min-width: 0;
+  }
+  .brand strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .header-actions {
+    flex: none;
+  }
   .header-actions button,
   .header-actions .language-switch button,
   .header-actions a {
