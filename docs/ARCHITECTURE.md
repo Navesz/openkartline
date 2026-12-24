@@ -102,10 +102,16 @@ The solver is shared with the Python engine and pinned by the parity fixtures ([
 
 The braking table is derived from the drive mode of each sample (`apps/web/src/domain/corners.ts`), the same field that colours the line, for either engine. The engine's own markers are part of the API contract and are not displayed.
 
+### One page, two orders
+
+On a phone the document runs circuit, map, lap, table, chart, forms; on a desktop the forms sit beside the map and come before it. `usePhone` (`apps/web/src/hooks/usePhone.ts`) holds the same media query as the stylesheet, and `App.tsx` reorders keyed children instead of mounting a second tree, so turning a phone keeps what is typed, selected and open. The document order is the reading order in both.
+
+`useMapGestures` owns every pointer on the map. While the map is only looked at, `touch-action: pan-y` leaves a finger to the page. Zoomed in or editing, the map takes it.
+
 ## Failure boundaries
 
 - HTML limits improve input ergonomics but domain validation remains authoritative.
-- Project imports have byte, point-count, numeric-range, and schema-version limits.
+- Project imports have byte, point-count, numeric-range, and schema-version limits. A lap link goes through the same reader, after a length limit and a check of its own.
 - API request collections and solver iterations are bounded.
 - Domain rejection is shown to the user and is never silently replaced by fallback output.
 - Numeric arrays are returned only for a successful state.

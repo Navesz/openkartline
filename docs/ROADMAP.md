@@ -8,7 +8,7 @@ OpenKartLine currently provides a **runnable MVP preview**: a first vertical sli
 
 | Capability | Delivered now | Planned or incomplete |
 |---|---|---|
-| Track editing | Interactive 2D centerline editing, width, pan/zoom, undo/redo, background-image import with scale calibration, and GPX/CSV GPS import | Independent left/right boundary authoring and full geometry diagnostics |
+| Track editing | Interactive 2D centerline editing, width, pan/zoom, undo/redo, background-image import with scale calibration, and GPX/CSV import of whole GPS sessions | Independent left/right boundary authoring and full geometry diagnostics |
 | Simulation | Deterministic point-mass speed profile and minimum-bending line in the Python engine, plus a parity-tested TypeScript port for the browser | Validated minimum-curvature optimization, joint minimum-time control, advanced kart dynamics |
 | Guidance | Line colored by brake/coast/throttle, a braking table per corner that can be copied and printed, lap metrics, synchronized inspection, and explicit warnings | Confidence/sensitivity analysis, richer marker derivation, telemetry comparison |
 | Files and API | Versioned preview project model, local import/export, validation/simulation API, structured solver states | Stable schema commitment, migrations, durable job supervisor, large attachments |

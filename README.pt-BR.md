@@ -33,12 +33,14 @@ Este é um projeto de engenharia e aprendizado, não um sistema de segurança. O
 ## O que já funciona
 
 - Editar uma linha central 2D fechada, adicionar ou arrastar pontos, mover, ampliar, enquadrar e desfazer/refazer.
-- Importar uma imagem de satélite/foto e calibrar a escala com dois cliques, ou importar uma volta GPS (GPX/CSV) como linha central.
+- Importar uma imagem de satélite/foto e calibrar a escala com dois cliques, ou importar uma sessão de GPS (GPX/CSV): ele encontra as voltas, usa uma como linha central e mostra seu melhor tempo ao lado da estimativa.
 - Definir largura e sentido da pista ou começar com circuitos sintéticos e exemplos do OpenStreetMap.
 - Informar potência, massa, velocidade máxima, aderência lateral e capacidade de frenagem.
 - Calcular uma linha determinística de mínima flexão e um perfil cíclico de velocidade point-mass.
 - Ler uma tabela de frenagem: uma linha por curva, com o ponto de frenagem, a velocidade mínima e o ponto de retomada. Copie como texto ou imprima com o mapa em uma página.
 - Ver a linha colorida e os gráficos por distância sincronizados, e assistir à volta.
+- Enviar uma volta por um link que abre a mesma pista, o mesmo kart e o mesmo tempo. A volta está no próprio link, então nada é enviado a um servidor.
+- Usar no celular, na pista: amplie e mova o mapa com os dedos, toque em uma curva e leia onde frear.
 - Salvar e reabrir projetos portáteis `.okl.json` (schema 0.2.0, com imagem de fundo opcional).
 - Rodar somente no navegador com um port TypeScript do motor (testado à paridade contra fixtures do Python) ou conectar o motor FastAPI local.
 - Receber hipóteses, erros de geometria, estado do solver, versão do modelo e diagnósticos explícitos.

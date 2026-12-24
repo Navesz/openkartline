@@ -33,12 +33,14 @@ This is an engineering and learning tool, not a safety system. Its output is an 
 ## What works today
 
 - Edit a closed 2D centerline, add or drag points, pan, zoom, fit, and undo/redo.
-- Import a satellite/photo background and calibrate its scale with two clicks, or import a GPX/CSV GPS lap as a centerline.
+- Import a satellite/photo background and calibrate its scale with two clicks, or import a GPS session (GPX/CSV): it finds the laps, takes one as the centerline, and shows your best time beside the estimate.
 - Set track width and direction and start from synthetic circuits or OpenStreetMap examples.
 - Describe kart power, mass, top speed, lateral grip, and braking capability.
 - Calculate a deterministic minimum-bending path and cyclic point-mass speed profile.
 - Read a braking table: one row per corner with the braking point, the slowest speed, and the throttle point. Copy it as text or print it with the map on one page.
 - Inspect a color-coded line and synchronized distance charts, and watch the lap play back.
+- Send a lap as a link that opens the same track, kart and lap time. The lap is in the link itself, so nothing is uploaded.
+- Use it on a phone at the track: pinch and drag the map, tap a corner to read where to brake.
 - Save and reopen portable `.okl.json` projects (schema 0.2.0, with optional background image).
 - Run entirely in the browser with a TypeScript port of the engine (parity-tested against Python fixtures) or connect to the local FastAPI engine.
 - Receive explicit assumptions, geometry errors, solver state, model version, and diagnostics.
