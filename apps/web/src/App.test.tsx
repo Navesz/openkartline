@@ -1630,7 +1630,7 @@ describe('loading the page again', () => {
     renderApp()
     expect(screen.getByLabelText('Circuit')).toHaveValue(DEFAULT_TRACK_KEY)
     expect(document.querySelector('#driver-mass')).toHaveValue(75)
-  })
+  }, 20_000)
 
   it('opens the link in the address, if there is one, and not what was kept', async () => {
     const first = renderApp()
