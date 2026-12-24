@@ -7,7 +7,10 @@ import { stationCountFor } from '../domain/stations'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { LapCharts } from './LapCharts'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 const track = PRESETS.casteloBranco
 const result = simulateInBrowser({
@@ -53,6 +56,25 @@ function chartAt(width: number) {
   }))
   return { container, numbers }
 }
+
+describe('the size of the chart', () => {
+  it('is the one it is laid out at from the first paint, before any observer answers', () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 330, 180))
+    const { container } = render(
+      <I18nProvider>
+        <LapCharts
+          result={result}
+          corners={corners}
+          selectedSample={null}
+          cursor={null}
+          onSelectedSample={vi.fn()}
+        />
+      </I18nProvider>,
+    )
+    expect(container.querySelector('svg')).toHaveAttribute('viewBox', '0 0 330 180')
+  })
+})
 
 describe('the corner numbers above the chart', () => {
   it('are all there on a desktop', () => {
