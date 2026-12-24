@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** How long the button says "Copied", in milliseconds. */
 const COPIED_MS = 2500
@@ -14,13 +14,16 @@ export function useCopy(text: string) {
   // What was copied, or refused, is one particular text. The next starts over.
   const shown = outcome?.text === text ? outcome : null
 
+  // In the commit that brings the field in. A passive effect runs some time after
+  // it, with the field there and the keyboard still somewhere else.
+  useLayoutEffect(() => {
+    if (!shown || shown.copied) return
+    fallback.current?.focus()
+    fallback.current?.select()
+  }, [shown])
+
   useEffect(() => {
-    if (!shown) return
-    if (!shown.copied) {
-      fallback.current?.focus()
-      fallback.current?.select()
-      return
-    }
+    if (!shown?.copied) return
     const timer = window.setTimeout(() => setOutcome(null), COPIED_MS)
     return () => window.clearTimeout(timer)
   }, [shown])
