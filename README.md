@@ -2,7 +2,7 @@
 
 **Pick a kart track and a kart, and see where to brake.** You get the racing line, a braking point for every corner, and an estimated lap time. It runs in your browser, free, with no account.
 
-**[▶ Open the app](https://navesz.github.io/openkartline/)** · [Leia em português](README.pt-BR.md)
+**[Open the app](https://navesz.github.io/openkartline/)** · [Leia em português](README.pt-BR.md)
 
 [![The app replaying a lap at Genk, Lonato and Le Mans: the kart moves along the racing line while the braking table and the speed chart follow it](docs/assets/openkartline-demo.gif)](https://navesz.github.io/openkartline/)
 
