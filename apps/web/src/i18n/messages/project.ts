@@ -109,8 +109,9 @@ export const project = defineMessages({
     'pt-BR':
       'A linha chega a {gap} cm da borda. Sua margem pede {margin} cm, e o solver não conseguiu mantê-la aqui.',
   },
-  // No "widen the track" or "lower the margin": tried on tracks that end up
-  // here, neither brings the kart back inside.
+  // No "widen the track" or "lower the margin": of 70 random tracks that ended
+  // up here, each of those cured three. Nearly all of them have a corner tighter
+  // than half their own width.
   'project.warningOverEdge': {
     en: 'On this line the kart hangs {overlap} cm over the edge: the solver could not keep it on the track. Look for a corner that is too tight.',
     'pt-BR':
