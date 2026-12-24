@@ -28,6 +28,8 @@ const LANE = 14
 const LANE_GAP = 6
 /** Between the speed trace and the lanes, so its lowest figure clears the first lane's name. */
 const LANES_OFFSET = 14
+/** Room two neighbouring numbers need between their middles, in pixels, by their digits. */
+const roomBetween = (a: number, b: number) => 4 + 3.7 * (String(a).length + String(b).length)
 const DISTANCE_STEPS_M = [20, 50, 100, 200, 500, 1000, 2000]
 
 /** Where the sample nearest to a distance is; the lap is closed, so the end is also the start. */
@@ -86,6 +88,15 @@ export function LapCharts({ result, corners, selectedSample, cursor, onSelectedS
     DISTANCE_STEPS_M.at(-1)!
   const ticks = Array.from({ length: Math.floor(trackLengthM / step) + 1 }, (_, index) => index * step)
   const activeCorner = cornerAt(corners, selectedSample, samples.length)
+  const startOf = (corner: LapCorner) => (corner.brake ?? samples[corner.startIndex]).distanceM
+  // On a phone two zones can start closer together than their numbers are wide.
+  // The second number is left out; its zone, its row and the map still have it.
+  const numbered: LapCorner[] = []
+  for (const corner of corners) {
+    const last = numbered.at(-1)
+    if (!last || x(startOf(corner)) - x(startOf(last)) >= roomBetween(last.number, corner.number))
+      numbered.push(corner)
+  }
 
   return (
     <section className="chart-card" aria-label={t('results.telemetryAria')}>
@@ -115,7 +126,7 @@ export function LapCharts({ result, corners, selectedSample, cursor, onSelectedS
         onPointerLeave={() => onSelectedSample(null)}
       >
         {corners.map((corner) => {
-          const startM = (corner.brake ?? samples[corner.startIndex]).distanceM
+          const startM = startOf(corner)
           const brakedSamples = brakedSpan(samples, corner)
           // A zone that crosses the start line is drawn as its two ends.
           const endM =
@@ -144,9 +155,11 @@ export function LapCharts({ result, corners, selectedSample, cursor, onSelectedS
                 />
               ))}
               <line x1={x(startM)} y1={TOP - 3} x2={x(startM)} y2={plotBottom} />
-              <text x={x(startM)} y={TOP - 8} textAnchor="middle">
-                {corner.number}
-              </text>
+              {numbered.includes(corner) && (
+                <text x={x(startM)} y={TOP - 8} textAnchor="middle">
+                  {corner.number}
+                </text>
+              )}
             </g>
           )
         })}

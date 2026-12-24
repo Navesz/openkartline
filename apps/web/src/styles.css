@@ -1461,6 +1461,7 @@ footer a {
   .canvas-foot {
     left: 0;
     bottom: 0;
+    padding: 0;
   }
   .road {
     fill: #e4e6e4;
