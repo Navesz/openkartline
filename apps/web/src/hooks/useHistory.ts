@@ -77,6 +77,9 @@ export function useHistory<T>(initial: T) {
     reset,
     undo,
     redo,
+    /** What undo and redo would bring back, or `undefined` at either end. */
+    previous: state.past[state.past.length - 1],
+    next: state.future[0],
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
   }

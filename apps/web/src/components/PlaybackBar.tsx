@@ -84,25 +84,10 @@ export function PlaybackBar({
 
       <div className={`playback-telemetry ${frame.mode}`}>
         <div className="playback-speed">
-          <strong>{n(frame.speedMps * 3.6)}</strong>
-          <span>km/h</span>
-        </div>
-        <div className="playback-pedals">
-          <span className="pedal-row">
-            <em>{t('playback.pedalThrottle')}</em>
-            <span className="pedal-track">
-              <i className="pedal throttle" style={{ width: `${frame.throttle * 100}%` }} />
-            </span>
-          </span>
-          <span className="pedal-row">
-            <em>{t('playback.pedalBrake')}</em>
-            <span className="pedal-track">
-              <i className="pedal brake" style={{ width: `${frame.brake * 100}%` }} />
-            </span>
-          </span>
+          <strong>{n(frame.speedMps * 3.6)}</strong> <span>km/h</span>
+          <span className="playback-distance">{n(frame.distanceM)} m</span>
         </div>
         <span className="playback-mode">{t(MODE_LABEL_KEY[frame.mode])}</span>
-        <span className="playback-distance">{n(frame.distanceM)} m</span>
       </div>
     </section>
   )

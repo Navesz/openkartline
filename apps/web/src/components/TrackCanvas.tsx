@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Clapperboard, Crosshair, Hand, LocateFixed, MousePointer2, Plus, Ruler, Trash2 } from 'lucide-react'
+import { Check, Maximize, PenLine, Play, Plus, Ruler, Spline, Square, Trash2 } from 'lucide-react'
+import { cornerAt, type LapCorner } from '../domain/corners'
+import { closedModeRuns } from '../domain/driveMode'
 import { insertPointNearestSegment } from '../domain/editorGeometry'
-import { pathLength } from '../domain/geometry'
+import { distance, pathLength } from '../domain/geometry'
 import { useI18n } from '../i18n/context'
 import type { PlaybackFrame } from '../domain/playback'
 import { buildCanonicalTrackGeometry } from '../domain/trackGeometry'
@@ -9,6 +11,8 @@ import { noteForError } from '../domain/localisedError'
 import { imagePixelsFromWorld, scaleFromCalibration } from '../domain/trackImage'
 import type { DriveMode, LapSample, Point, ResultNote, SimulationResult, TrackInput } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
+import { useElementSize } from '../hooks/useElementSize'
+import { placeCornerLabels, startLabelSide } from './cornerLabels'
 
 /**
  * Target spacing along the control polyline, in metres, used to pick how many
@@ -24,11 +28,22 @@ const DISPLAY_CHORD_M = 1.5
 const MIN_DISPLAY_STATIONS = 180
 const MAX_DISPLAY_STATIONS = 900
 
-export type EditorTool = 'edit' | 'add' | 'pan' | 'calibrate'
+/**
+ * `view` is where the app starts: the lap, with nothing on it to grab. The
+ * other three change the track, and are reached through "Edit track".
+ */
+export type EditorTool = 'view' | 'edit' | 'add' | 'calibrate'
 
 interface TrackCanvasProps {
   track: TrackInput
   result: SimulationResult | null
+  /** The rows of the braking table for `result`. */
+  corners: LapCorner[]
+  /**
+   * Whether `result` was solved on the road being drawn. While a point is being
+   * dragged it was not, and the line is then shown as the old one it is.
+   */
+  lineFits: boolean
   selectedSample: number | null
   tool: EditorTool
   fitRequest: number
@@ -51,6 +66,17 @@ interface ViewBox {
 
 const MODE_COLORS = { brake: '#ff5c4d', coast: '#ffd166', throttle: '#6ee7a8' }
 
+/** Marks that are read, not measured, are sized on screen and not in metres. */
+const LABEL_RADIUS_PX = 11
+const MIN_LINE_PX = 4.5
+const KART_LENGTH_PX = 20
+/** What the map assumes about its own size until it has been laid out. */
+const UNMEASURED = { width: 800, height: 500 }
+/** From the edge of the road to the middle of the word beside the start line. */
+const START_WORD_PX = 44
+/** The line is drawn about as wide as a kart when there is room for it. */
+const LINE_WIDTH_M = 1.2
+
 /**
  * A second channel for what the racing line is doing, because the first one is
  * red, amber and green -- the axis red-green colour blindness runs along, and
@@ -59,13 +85,12 @@ const MODE_COLORS = { brake: '#ff5c4d', coast: '#ffd166', throttle: '#6ee7a8' }
  * thing only some readers can read.
  *
  * Throttle stays solid: it is the ordinary state, so the interruptions read as
- * the exceptions they are. Lengths are in user units and scale with the view,
- * as the stroke width beside them does and as the corridor boundaries above
- * already do -- the pattern keeps its proportions at any zoom.
+ * the exceptions they are. Lengths are in widths of the line, so the pattern
+ * keeps its proportions at any zoom.
  */
-const MODE_DASHES: Record<keyof typeof MODE_COLORS, string | undefined> = {
-  brake: '2 1.6',
-  coast: '5 2.2',
+const MODE_DASHES: Record<keyof typeof MODE_COLORS, [number, number] | undefined> = {
+  brake: [1.3, 0.7],
+  coast: [3.4, 1.4],
   throttle: undefined,
 }
 
@@ -143,9 +168,34 @@ function racingLineRuns(samples: LapSample[]): ModeRun[] {
   return runs
 }
 
+/** The road under each braking zone, edge to edge, as one outline per zone. */
+function brakingAreas(samples: LapSample[]): Point[][] {
+  return closedModeRuns(samples.map((sample) => sample.mode))
+    .filter((run) => run.mode === 'brake')
+    .map((run) => {
+      // One station past the end, so the area reaches where the next mode starts.
+      const zone = Array.from(
+        { length: run.length + 1 },
+        (_, step) => samples[(run.start + step) % samples.length],
+      )
+      return [
+        ...zone.map((sample) => sample.leftBoundary),
+        ...zone.map((sample) => sample.rightBoundary).reverse(),
+      ]
+    })
+}
+
+const SCALE_STEPS_M = [1, 2, 5, 10, 20, 50, 100, 200, 500]
+/** The longest round distance that fits in about a tenth of the map's width. */
+function scaleBarLength(pixelsPerMetre: number): number {
+  return SCALE_STEPS_M.filter((step) => step * pixelsPerMetre <= 140).at(-1) ?? SCALE_STEPS_M[0]
+}
+
 export function TrackCanvas({
   track,
   result,
+  corners,
+  lineFits,
   selectedSample,
   tool,
   fitRequest,
@@ -159,6 +209,7 @@ export function TrackCanvas({
 }: TrackCanvasProps) {
   const { t, n } = useI18n()
   const svgRef = useRef<SVGSVGElement>(null)
+  const surface = useElementSize(svgRef, UNMEASURED)
   const background = track.background
   const imageScale = background?.scaleMPerPx ?? 1
   // World frame of the background image: origin at (0, 0), metres per pixel.
@@ -213,6 +264,28 @@ export function TrackCanvas({
   const display = canonical.center
   const boundaries = { left: canonical.left, right: canonical.right }
   const racingLine = useMemo(() => (result ? racingLineRuns(result.samples) : []), [result])
+  const braking = useMemo(() => (result ? brakingAreas(result.samples) : []), [result])
+
+  /** CSS pixels per metre at the current zoom. */
+  const scale = Math.min(surface.width / viewBox.width, surface.height / viewBox.height)
+  /** What the surface shows: the view, and the bands its shape leaves on either side. */
+  const visible: ViewBox = {
+    x: viewBox.x + (viewBox.width - surface.width / scale) / 2,
+    y: viewBox.y + (viewBox.height - surface.height / scale) / 2,
+    width: surface.width / scale,
+    height: surface.height / scale,
+  }
+  /** A length on screen, in the metres the drawing is made of. */
+  const px = (pixels: number) => pixels / scale
+  const lineWidth = Math.max(LINE_WIDTH_M, px(MIN_LINE_PX))
+  const labelRadius = px(LABEL_RADIUS_PX)
+  const labels = useMemo(
+    () =>
+      result && lineFits ? placeCornerLabels(corners, result.samples, track.widthM / 2, labelRadius) : [],
+    [corners, labelRadius, lineFits, result, track.widthM],
+  )
+  const activeCorner = result ? cornerAt(corners, selectedSample, result.samples.length) : null
+  const scaleBarM = scaleBarLength(scale)
 
   const fitAll = () => setViewBox(fitPoints(fitTargets()))
 
@@ -277,7 +350,12 @@ export function TrackCanvas({
   }, [])
 
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (event.button === 1 || tool === 'pan') {
+    const onCorner = (event.target as SVGElement).closest('.corner-marker') !== null
+    // Capturing the pointer would send the click to the surface, so a press on
+    // a corner's number is left alone. Under the edit tool the handles stop the
+    // event themselves; what reaches here is empty road or ground, and dragging
+    // that moves the map as it does when viewing.
+    if (event.button === 1 || ((tool === 'view' || tool === 'edit') && !onCorner)) {
       event.currentTarget.setPointerCapture(event.pointerId)
       setPanOrigin({
         pointerId: event.pointerId,
@@ -299,11 +377,7 @@ export function TrackCanvas({
       }
       return
     }
-    if (
-      tool === 'add' &&
-      track.centerline.length < INPUT_LIMITS.controlPointsMax &&
-      !(event.target as SVGElement).closest('.event-marker')
-    ) {
+    if (tool === 'add' && track.centerline.length < INPUT_LIMITS.controlPointsMax && !onCorner) {
       onPointsChange(insertPointNearestSegment(track.centerline, clientToWorld(event.clientX, event.clientY)))
     }
   }
@@ -364,84 +438,98 @@ export function TrackCanvas({
     }
   }
 
-  const surfaceCursor =
-    tool === 'pan'
-      ? panOrigin
-        ? 'grabbing'
-        : 'grab'
-      : tool === 'add' || tool === 'calibrate'
-        ? 'crosshair'
-        : 'default'
+  const surfaceCursor = panOrigin ? 'grabbing' : tool === 'add' || tool === 'calibrate' ? 'crosshair' : 'grab'
   const roadPath = `${pathOf(boundaries.left)} ${pathOf([...boundaries.right].reverse())}`
-  const startLeft = result?.samples[0]?.leftBoundary ?? boundaries.left[0]
-  const startRight = result?.samples[0]?.rightBoundary ?? boundaries.right[0]
+  // Where the distances in the table count from. Off the solved lap when it is
+  // this road's, since the solver may start a metre or two from the first point.
+  const firstStation = lineFits ? result?.samples[0] : undefined
+  const startLeft = firstStation?.leftBoundary ?? boundaries.left[0]
+  const startRight = firstStation?.rightBoundary ?? boundaries.right[0]
+
+  const editing = tool !== 'view'
+  const hint =
+    tool === 'edit'
+      ? t('canvas.hintEdit')
+      : tool === 'add'
+        ? t('canvas.hintAdd')
+        : background?.scaleMPerPx
+          ? t('canvas.hintCalibrateScale', { scale: n(background.scaleMPerPx, 3) })
+          : t('canvas.hintCalibrateStart')
 
   return (
     // `tabIndex={-1}` keeps this out of the Tab order but lets the skip link
     // that targets it take focus. Without it, following the link moved where
     // the next Tab starts and left focus itself on <body>.
-    <section className="track-stage" id="workspace" tabIndex={-1} aria-label={t('canvas.sectionLabel')}>
+    <section
+      className={`track-stage${editing ? ' editing' : ''}`}
+      id="workspace"
+      tabIndex={-1}
+      aria-label={t('canvas.sectionLabel')}
+    >
+      <div className="track-heading">
+        <h2>{track.name}</h2>
+        <p>
+          {result && lineFits && <span>{n(result.trackLengthM)} m</span>}
+          <span>{t(track.direction === 'clockwise' ? 'panel.clockwise' : 'panel.counterclockwise')}</span>
+        </p>
+      </div>
       <div className="canvas-toolbar" role="toolbar" aria-label={t('canvas.toolbarLabel')}>
-        <button
-          className={tool === 'edit' ? 'active' : ''}
-          onClick={() => onToolChange('edit')}
-          title={t('canvas.toolEditTitle')}
-        >
-          <MousePointer2 size={16} /> {t('canvas.toolEdit')}
-        </button>
-        <button
-          className={tool === 'add' ? 'active' : ''}
-          onClick={() => onToolChange('add')}
-          disabled={track.centerline.length >= INPUT_LIMITS.controlPointsMax}
-          title={t('canvas.toolAddTitle')}
-        >
-          <Plus size={16} /> {t('canvas.toolAdd')}
-        </button>
-        <button
-          className={tool === 'pan' ? 'active' : ''}
-          onClick={() => onToolChange('pan')}
-          title={t('canvas.toolPanTitle')}
-        >
-          <Hand size={16} /> {t('canvas.toolPan')}
-        </button>
-        {background && (
-          <button
-            className={tool === 'calibrate' ? 'active' : ''}
-            onClick={() => {
-              cancelCalibration()
-              onToolChange('calibrate')
-            }}
-            title={t('canvas.toolCalibrateTitle')}
-          >
-            <Ruler size={16} /> {t('canvas.toolCalibrate')}
+        {editing ? (
+          <>
+            <button
+              className={tool === 'edit' ? 'active' : ''}
+              aria-pressed={tool === 'edit'}
+              onClick={() => onToolChange('edit')}
+              title={t('canvas.toolEditTitle')}
+            >
+              <Spline size={16} /> {t('canvas.toolEdit')}
+            </button>
+            <button
+              className={tool === 'add' ? 'active' : ''}
+              aria-pressed={tool === 'add'}
+              onClick={() => onToolChange('add')}
+              disabled={track.centerline.length >= INPUT_LIMITS.controlPointsMax}
+              title={t('canvas.toolAddTitle')}
+            >
+              <Plus size={16} /> {t('canvas.toolAdd')}
+            </button>
+            {background && (
+              <button
+                className={tool === 'calibrate' ? 'active' : ''}
+                aria-pressed={tool === 'calibrate'}
+                onClick={() => {
+                  cancelCalibration()
+                  onToolChange('calibrate')
+                }}
+                title={t('canvas.toolCalibrateTitle')}
+              >
+                <Ruler size={16} /> {t('canvas.toolCalibrate')}
+              </button>
+            )}
+            {tool === 'edit' && (
+              <button
+                className="delete-last"
+                disabled={track.centerline.length <= 4}
+                onClick={() => onPointsChange(track.centerline.slice(0, -1))}
+                title={t('canvas.removeLastTitle')}
+              >
+                <Trash2 size={16} /> {t('canvas.removeLast')}
+              </button>
+            )}
+          </>
+        ) : (
+          <button onClick={() => onToolChange('edit')} title={t('canvas.editTrackTitle')}>
+            <PenLine size={16} /> {t('canvas.editTrack')}
           </button>
         )}
-        <span className="toolbar-separator" />
         <button onClick={fitAll} title={t('canvas.fitTitle')}>
-          <LocateFixed size={16} />
-          <span className="desktop-only"> {t('canvas.fit')}</span>
+          <Maximize size={16} /> {t('canvas.fit')}
         </button>
-        <button
-          className={playbackEnabled ? 'active' : ''}
-          onClick={onPlaybackToggle}
-          disabled={!result}
-          aria-pressed={playbackEnabled}
-          title={t('canvas.playTitle')}
-        >
-          <Clapperboard size={16} />
-          <span className="desktop-only"> {t('canvas.play')}</span>
-        </button>
-      </div>
-      <div className="canvas-hint">
-        {tool === 'edit'
-          ? t('canvas.hintEdit')
-          : tool === 'add'
-            ? t('canvas.hintAdd')
-            : tool === 'calibrate'
-              ? background?.scaleMPerPx
-                ? t('canvas.hintCalibrateScale', { scale: n(background.scaleMPerPx, 3) })
-                : t('canvas.hintCalibrateStart')
-              : t('canvas.hintPan')}
+        {editing && (
+          <button className="done" onClick={() => onToolChange('view')} title={t('canvas.doneTitle')}>
+            <Check size={16} /> {t('canvas.done')}
+          </button>
+        )}
       </div>
       <svg
         ref={svgRef}
@@ -455,26 +543,15 @@ export function TrackCanvas({
         onPointerCancel={endGesture}
         style={{ cursor: surfaceCursor }}
       >
-        <defs>
-          <pattern id="small-grid" width="5" height="5" patternUnits="userSpaceOnUse">
-            <path d="M 5 0 L 0 0 0 5" fill="none" stroke="rgba(255,255,255,.035)" strokeWidth=".25" />
-          </pattern>
-          <filter id="line-glow">
-            <feGaussianBlur stdDeviation=".8" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
         <g transform="scale(1, -1)">
+          {/* Three times the view, because the map is drawn past the edges of
+              its own box, under the toolbar and the legend. */}
           <rect
             className="canvas-bg"
-            x={viewBox.x}
-            y={viewBox.y}
-            width={viewBox.width}
-            height={viewBox.height}
-            fill="url(#small-grid)"
+            x={viewBox.x - viewBox.width}
+            y={viewBox.y - viewBox.height}
+            width={viewBox.width * 3}
+            height={viewBox.height * 3}
           />
           {background && imageWidthM !== null && imageHeightM !== null && (
             // The group flips y for the whole scene, so the image needs its own
@@ -491,45 +568,18 @@ export function TrackCanvas({
               pointerEvents="none"
             />
           )}
-          <path d={roadPath} fill="#262e29" fillRule="evenodd" stroke="#526057" strokeWidth=".45" />
-          <path
-            d={pathOf(boundaries.left)}
-            fill="none"
-            stroke="#e9eee9"
-            strokeWidth=".45"
-            strokeDasharray="1.4 1.4"
-          />
-          <path
-            d={pathOf(boundaries.right)}
-            fill="none"
-            stroke="#e9eee9"
-            strokeWidth=".45"
-            strokeDasharray="1.4 1.4"
-          />
-          {!result && (
-            <path
-              d={pathOf(display)}
-              fill="none"
-              stroke="#7b8b80"
-              strokeWidth=".65"
-              strokeDasharray="2 1.4"
-            />
-          )}
-          {!!racingLine.length && (
-            <g filter="url(#line-glow)">
-              {racingLine.map((run, index) => (
-                <polyline
-                  key={`${run.mode}-${index}`}
-                  points={run.points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ')}
-                  fill="none"
-                  stroke={MODE_COLORS[run.mode]}
-                  strokeDasharray={MODE_DASHES[run.mode]}
-                  strokeWidth="1.45"
-                  strokeLinecap="butt"
-                  strokeLinejoin="round"
-                />
+          <path className="road" d={roadPath} fillRule="evenodd" />
+          {lineFits && (
+            <g className="braking-areas">
+              {braking.map((area, index) => (
+                <path key={index} d={pathOf(area)} />
               ))}
             </g>
+          )}
+          <path className="road-edge" d={pathOf(boundaries.left)} />
+          <path className="road-edge" d={pathOf(boundaries.right)} />
+          {!result && (
+            <path className="centreline" d={pathOf(display)} strokeDasharray={`${px(6)} ${px(5)}`} />
           )}
           {startLeft && startRight && (
             // No label: this sits inside the `role="img"` surface above, whose
@@ -537,119 +587,114 @@ export function TrackCanvas({
             // `aria-label` that used to be on this group read as accessibility
             // work while being both prohibited on a bare <g> and unreachable.
             // What the picture conveys is said once, in the surface's own label.
-            <g>
-              <line
-                x1={startLeft.x}
-                y1={startLeft.y}
-                x2={startRight.x}
-                y2={startRight.y}
-                stroke="#fff"
-                strokeWidth="1.5"
+            <StartLine
+              left={startLeft}
+              right={startRight}
+              px={px}
+              label={t('canvas.start')}
+              side={startLabelSide(
+                { left: startLeft, right: startRight },
+                display,
+                visible,
+                track.widthM / 2,
+                px(START_WORD_PX),
+                px(26),
+              )}
+            />
+          )}
+          {!!racingLine.length && (
+            <g className={`racing-line${lineFits ? '' : ' outdated'}`}>
+              <path
+                className="line-casing"
+                d={pathOf(result!.samples.map((sample) => sample.position))}
+                strokeWidth={lineWidth + px(3)}
               />
-              <line
-                x1={startLeft.x}
-                y1={startLeft.y}
-                x2={startRight.x}
-                y2={startRight.y}
-                stroke="#121713"
-                strokeWidth=".45"
-                strokeDasharray="1 1"
-              />
+              {racingLine.map((run, index) => (
+                <polyline
+                  key={`${run.mode}-${index}`}
+                  points={run.points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ')}
+                  fill="none"
+                  stroke={MODE_COLORS[run.mode]}
+                  strokeDasharray={MODE_DASHES[run.mode]
+                    ?.map((widths) => (widths * lineWidth).toFixed(2))
+                    .join(' ')}
+                  strokeWidth={lineWidth}
+                  strokeLinecap="butt"
+                  strokeLinejoin="round"
+                />
+              ))}
             </g>
           )}
-          {result?.events.slice(0, 10).map((event, index) => {
-            const sample = result.samples[event.sampleIndex]
-            if (!sample) return null
-            return (
-              <g
-                key={`${event.kind}-${event.sampleIndex}`}
-                className="event-marker"
-                onClick={() => onSelectedSample(event.sampleIndex)}
-              >
-                <circle
-                  cx={sample.position.x}
-                  cy={sample.position.y}
-                  r="2.2"
-                  fill={event.kind === 'brake' ? '#ff5c4d' : event.kind === 'apex' ? '#61dafb' : '#6ee7a8'}
-                  stroke="#101512"
-                  strokeWidth=".7"
+          {labels.map(({ corner, position, gate }) => (
+            <g
+              key={corner.number}
+              className={`corner-marker${corner.number === activeCorner?.number ? ' active' : ''}`}
+              onClick={() => onSelectedSample(corner.startIndex)}
+            >
+              <line className="corner-leader" {...leaderLine(gate, position)} strokeWidth={px(1.5)} />
+              {corner.brake && (
+                <line
+                  className="brake-gate"
+                  x1={gate[0].x}
+                  y1={gate[0].y}
+                  x2={gate[1].x}
+                  y2={gate[1].y}
+                  strokeWidth={px(3)}
                 />
-                {/* Translated to the world position, as the circle is: the
-                    scene group negates y for both. Translating to -y as well
-                    mirrored each number across y = 0, which on the default
-                    track left them below the canvas, clipped out of sight. */}
-                <text
-                  transform={`translate(${sample.position.x} ${sample.position.y}) scale(1, -1)`}
-                  y={0.85}
-                  textAnchor="middle"
-                >
-                  {index + 1}
-                </text>
-              </g>
-            )
-          })}
+              )}
+              <circle cx={position.x} cy={position.y} r={labelRadius} strokeWidth={px(1.5)} />
+              {/* Translated to the world position, as the circle is: the scene
+                  group negates y for both. Translating to -y as well mirrored
+                  each number across y = 0, which left them below the canvas. */}
+              <text
+                transform={`translate(${position.x} ${position.y}) scale(1, -1)`}
+                y={px(4.6)}
+                fontSize={px(13)}
+                textAnchor="middle"
+              >
+                {corner.number}
+              </text>
+            </g>
+          ))}
           {playbackFrame && (
             <g
               className={`playback-kart ${playbackFrame.mode}`}
-              transform={`translate(${playbackFrame.position.x} ${playbackFrame.position.y}) rotate(${(playbackFrame.headingRad * 180) / Math.PI})`}
+              transform={`translate(${playbackFrame.position.x} ${playbackFrame.position.y}) rotate(${(playbackFrame.headingRad * 180) / Math.PI}) scale(${Math.max(1, px(KART_LENGTH_PX) / 4.9)})`}
               pointerEvents="none"
               aria-hidden="true"
             >
               <circle r="3.8" className="kart-halo" fill={MODE_COLORS[playbackFrame.mode]} />
-              <path
-                d="M 2.9 0 L -2 1.9 L -1.1 0 L -2 -1.9 Z"
-                fill={MODE_COLORS[playbackFrame.mode]}
-                stroke="#0d120f"
-                strokeWidth=".38"
-                strokeLinejoin="round"
-              />
+              <path d="M 2.9 0 L -2 1.9 L -1.1 0 L -2 -1.9 Z" strokeWidth=".45" strokeLinejoin="round" />
             </g>
           )}
-          {!playbackEnabled && selectedSample !== null && result?.samples[selectedSample] && (
+          {!playbackEnabled && lineFits && selectedSample !== null && result?.samples[selectedSample] && (
             <g className="selected-kart" pointerEvents="none">
               <circle
                 cx={result.samples[selectedSample].position.x}
                 cy={result.samples[selectedSample].position.y}
-                r="3.4"
+                r={px(9)}
+                strokeWidth={px(2.5)}
               />
               <circle
                 cx={result.samples[selectedSample].position.x}
                 cy={result.samples[selectedSample].position.y}
-                r="1.25"
+                r={px(3.5)}
               />
             </g>
           )}
-          {calibrationStart && (
-            <g className="calibration-segment" pointerEvents="none">
+          {tool === 'calibrate' && calibrationStart && (
+            <g className="calibration-segment" pointerEvents="none" strokeWidth={px(2)}>
               {calibrationEnd && (
                 <line
                   x1={calibrationStart.x}
                   y1={calibrationStart.y}
                   x2={calibrationEnd.x}
                   y2={calibrationEnd.y}
-                  stroke="#61dafb"
-                  strokeWidth=".6"
-                  strokeDasharray="1.6 1"
+                  strokeDasharray={`${px(6)} ${px(4)}`}
                 />
               )}
-              <circle
-                cx={calibrationStart.x}
-                cy={calibrationStart.y}
-                r="2"
-                fill="#61dafb"
-                stroke="#101512"
-                strokeWidth=".6"
-              />
-              {calibrationEnd && (
-                <circle
-                  cx={calibrationEnd.x}
-                  cy={calibrationEnd.y}
-                  r="2"
-                  fill="#61dafb"
-                  stroke="#101512"
-                  strokeWidth=".6"
-                />
-              )}
+              <circle cx={calibrationStart.x} cy={calibrationStart.y} r={px(6)} />
+              {calibrationEnd && <circle cx={calibrationEnd.x} cy={calibrationEnd.y} r={px(6)} />}
             </g>
           )}
           {tool === 'edit' &&
@@ -659,7 +704,7 @@ export function TrackCanvas({
                   className="control-hit"
                   cx={point.x}
                   cy={point.y}
-                  r="3.2"
+                  r={px(13)}
                   onPointerDown={(event) => {
                     event.stopPropagation()
                     event.currentTarget.setPointerCapture(event.pointerId)
@@ -671,7 +716,7 @@ export function TrackCanvas({
                     setDrag({ pointerId: event.pointerId, index })
                   }}
                 />
-                <circle className="control-point" cx={point.x} cy={point.y} r="1.25" />
+                <circle className="control-point" cx={point.x} cy={point.y} r={px(5)} strokeWidth={px(2)} />
               </g>
             ))}
         </g>
@@ -713,34 +758,103 @@ export function TrackCanvas({
           <p className="calibration-note">{t('canvas.calibrationNote')}</p>
         </div>
       )}
-      <div className="canvas-legend" aria-label={t('canvas.legendLabel')}>
-        <span>
-          <i className="dot brake" />
-          {t('canvas.legendBrake')}
-        </span>
-        <span>
-          <i className="dot coast" />
-          {t('canvas.legendCoast')}
-        </span>
-        <span>
-          <i className="dot throttle" />
-          {t('canvas.legendThrottle')}
-        </span>
-      </div>
-      {tool === 'edit' && (
+      <div className="canvas-foot">
+        {editing ? (
+          <p className="canvas-hint">{hint}</p>
+        ) : (
+          <>
+            <div className="canvas-legend" role="group" aria-label={t('canvas.legendLabel')}>
+              <span>
+                <i className="dot brake" />
+                {t('canvas.legendBrake')}
+              </span>
+              <span>
+                <i className="dot coast" />
+                {t('canvas.legendCoast')}
+              </span>
+              <span>
+                <i className="dot throttle" />
+                {t('canvas.legendThrottle')}
+              </span>
+            </div>
+            <span className="scale-bar" style={{ width: scaleBarM * scale }}>
+              {scaleBarM} m
+            </span>
+          </>
+        )}
         <button
-          className="delete-last"
-          disabled={track.centerline.length <= 4}
-          onClick={() => onPointsChange(track.centerline.slice(0, -1))}
-          title={t('canvas.removeLastTitle')}
+          className="watch-lap"
+          onClick={onPlaybackToggle}
+          disabled={!result}
+          aria-pressed={playbackEnabled}
         >
-          <Trash2 size={15} /> {t('canvas.removeLast')}
+          {playbackEnabled ? (
+            <Square size={14} fill="currentColor" />
+          ) : (
+            <Play size={15} fill="currentColor" />
+          )}
+          {t('canvas.play')}
         </button>
-      )}
-      <div className="north">
-        <Crosshair size={13} />
-        <span>N</span>
       </div>
     </section>
+  )
+}
+
+/** From a corner's number to the nearer end of its braking line. */
+function leaderLine([left, right]: [Point, Point], label: Point) {
+  const end = distance(left, label) < distance(right, label) ? left : right
+  return { x1: end.x, y1: end.y, x2: label.x, y2: label.y }
+}
+
+interface StartLineProps {
+  left: Point
+  right: Point
+  /** Pixels to metres at the current zoom. */
+  px: (pixels: number) => number
+  label: string
+  /** The end of the line the label goes off, if there is room for it. */
+  side: 'left' | 'right' | null
+}
+
+/** The line the distances count from, and which way the lap goes. */
+function StartLine({ left, right, px, label, side }: StartLineProps) {
+  // Left to right across the road, turned a quarter to the left, is forwards.
+  const heading = (Math.atan2(left.y - right.y, left.x - right.x) * 180) / Math.PI - 90
+  const across = Math.max(1e-6, distance(left, right))
+  const line = { x1: left.x, y1: left.y, x2: right.x, y2: right.y }
+  // Beside the road, not on it, where the racing line would cover them.
+  const [end, other] = side === 'right' ? [right, left] : [left, right]
+  const outward = { x: (end.x - other.x) / across, y: (end.y - other.y) / across }
+  const beside = (pixels: number) => ({
+    x: end.x + outward.x * px(pixels),
+    y: end.y + outward.y * px(pixels),
+  })
+  const arrow = beside(11)
+  const word = beside(START_WORD_PX)
+  return (
+    <g className="start-line">
+      <line {...line} strokeWidth={px(7)} />
+      <line
+        {...line}
+        className="start-checks"
+        strokeWidth={px(7)}
+        strokeDasharray={`${across / 8} ${across / 8}`}
+      />
+      <path
+        className="start-arrow"
+        transform={`translate(${arrow.x} ${arrow.y}) rotate(${heading}) scale(${px(6)})`}
+        d="M -1 .8 L 1 0 L -1 -.8 Z"
+      />
+      {side && (
+        <text
+          transform={`translate(${word.x} ${word.y}) scale(1, -1)`}
+          y={px(4.5)}
+          fontSize={px(13)}
+          textAnchor="middle"
+        >
+          {label}
+        </text>
+      )}
+    </g>
   )
 }

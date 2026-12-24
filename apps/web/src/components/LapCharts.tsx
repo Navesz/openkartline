@@ -1,136 +1,191 @@
-import type { SimulationResult } from '../domain/types'
+import { useRef } from 'react'
+import { cornerAt, type LapCorner } from '../domain/corners'
+import type { LapSample, SimulationResult } from '../domain/types'
+import { useElementSize } from '../hooks/useElementSize'
 import { useI18n } from '../i18n/context'
 
 interface LapChartsProps {
   result: SimulationResult
+  corners: LapCorner[]
   selectedSample: number | null
   onSelectedSample: (index: number | null) => void
 }
 
-const W = 720
-const H = 176
-const PAD = { top: 18, right: 14, bottom: 28, left: 44 }
+const FALLBACK = { width: 720, height: 190 }
+const LEFT = 66
+const RIGHT = 14
+/** Room above the plot for the corner numbers, and below it for the distances. */
+const TOP = 24
+const BOTTOM = 22
+/** The two pedal lanes under the speed trace. */
+const LANE = 14
+const LANE_GAP = 6
+const DISTANCE_STEPS_M = [20, 50, 100, 200, 500, 1000, 2000]
 
-function linePath(values: number[], max: number, min = 0): string {
-  const width = W - PAD.left - PAD.right
-  const height = H - PAD.top - PAD.bottom
-  return values
-    .map((value, index) => {
-      const x = PAD.left + (index / Math.max(1, values.length - 1)) * width
-      const y = PAD.top + ((max - value) / Math.max(0.001, max - min)) * height
-      // Path data, not display: SVG reads a comma as a coordinate
-      // separator, so a localised number here is a different path.
-      return `${index ? 'L' : 'M'} ${x.toFixed(1)} ${y.toFixed(1)}`
-    })
-    .join(' ')
+/** Where the sample nearest to a distance is; the lap is closed, so the end is also the start. */
+function sampleAt(samples: LapSample[], distanceM: number): number {
+  let nearest = 0
+  samples.forEach((sample, index) => {
+    if (Math.abs(sample.distanceM - distanceM) < Math.abs(samples[nearest].distanceM - distanceM))
+      nearest = index
+  })
+  return nearest
 }
 
-function cursorIndex(event: React.PointerEvent<SVGSVGElement>, count: number): number {
-  const rect = event.currentTarget.getBoundingClientRect()
-  const x = ((event.clientX - rect.left) / rect.width) * W
-  return Math.max(
-    0,
-    Math.min(count - 1, Math.round(((x - PAD.left) / (W - PAD.left - PAD.right)) * (count - 1))),
-  )
-}
-
-export function LapCharts({ result, selectedSample, onSelectedSample }: LapChartsProps) {
+export function LapCharts({ result, corners, selectedSample, onSelectedSample }: LapChartsProps) {
   const { t, n } = useI18n()
-  const speeds = result.samples.map((sample) => sample.speedMps * 3.6)
-  const maxSpeed = Math.ceil(Math.max(...speeds) / 10) * 10
-  const speedPath = linePath(speeds, maxSpeed)
-  const throttlePath = linePath(
-    result.samples.map((sample) => sample.throttle * 100),
-    100,
-  )
-  const brakePath = linePath(
-    result.samples.map((sample) => sample.brake * 100),
-    100,
-  )
-  const selected = selectedSample === null ? null : result.samples[selectedSample]
-  const cursorX =
-    selectedSample === null
-      ? null
-      : PAD.left + (selectedSample / (result.samples.length - 1)) * (W - PAD.left - PAD.right)
-  const distanceLabels = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
-    ratio,
-    label: `${Math.round(result.trackLengthM * ratio)} m`,
-  }))
+  // Drawn one unit to the pixel, so the text is the size the stylesheet says
+  // at any width.
+  const svgRef = useRef<SVGSVGElement>(null)
+  const { width, height } = useElementSize(svgRef, FALLBACK)
+  const { samples, trackLengthM } = result
+
+  const plotWidth = Math.max(1, width - LEFT - RIGHT)
+  const lanes = 2 * LANE + 2 * LANE_GAP
+  const speedHeight = Math.max(20, height - TOP - BOTTOM - lanes)
+  const speedBottom = TOP + speedHeight
+  const throttleTop = speedBottom + LANE_GAP
+  const brakeTop = throttleTop + LANE + LANE_GAP
+  const plotBottom = brakeTop + LANE
+
+  const x = (distanceM: number) => LEFT + (distanceM / trackLengthM) * plotWidth
+  const speeds = samples.map((sample) => sample.speedMps * 3.6)
+  const topSpeed = Math.ceil(Math.max(...speeds) / 10) * 10
+  const lowSpeed = Math.min(topSpeed - 10, Math.max(0, Math.floor((Math.min(...speeds) - 4) / 10) * 10))
+  const speedY = (kph: number) => TOP + ((topSpeed - kph) / (topSpeed - lowSpeed)) * speedHeight
+
+  // Path data, not display: SVG reads a comma as a coordinate separator, so a
+  // localised number here is a different path.
+  const at = (px: number, py: number) => `${px.toFixed(1)} ${py.toFixed(1)}`
+  // The lap is closed, so every trace runs on to the start line's own value.
+  const trace = (valueY: (sample: LapSample) => number) =>
+    [
+      ...samples.map((sample) => at(x(sample.distanceM), valueY(sample))),
+      at(x(trackLengthM), valueY(samples[0])),
+    ]
+      .map((point, index) => `${index ? 'L' : 'M'} ${point}`)
+      .join(' ')
+  const speedPath = trace((sample) => speedY(sample.speedMps * 3.6))
+  // A pedal is drawn where the map says it is down. The raw channels also hold
+  // dabs of a few metres, chatter from the sampled curvature that
+  // `stabiliseDriveModes` takes out of the line and the table; left in here they
+  // would be braking zones with no number and no row.
+  const lane = (top: number, pedal: 'throttle' | 'brake') =>
+    `${trace((sample) => top + (1 - (sample.mode === pedal ? sample[pedal] : 0)) * LANE)} L ${at(x(trackLengthM), top + LANE)} L ${at(x(0), top + LANE)} Z`
+
+  const step =
+    DISTANCE_STEPS_M.find((candidate) => (candidate / trackLengthM) * plotWidth >= 64) ??
+    DISTANCE_STEPS_M.at(-1)!
+  const ticks = Array.from({ length: Math.floor(trackLengthM / step) + 1 }, (_, index) => index * step)
+  const selected = selectedSample === null ? null : samples[selectedSample]
+  const activeCorner = cornerAt(corners, selectedSample, samples.length)
 
   return (
     <section className="chart-card" aria-label={t('results.telemetryAria')}>
-      <div className="section-heading compact">
-        <div>
-          <span className="eyebrow">{t('results.simulatedLapEyebrow')}</span>
-          <h2>{t('results.speedAndInputs')}</h2>
-        </div>
-        {selected && (
-          <div className="hover-readout">
-            <strong>{n(selected.speedMps * 3.6)}</strong>
-            <span>km/h · {n(selected.distanceM)} m</span>
-          </div>
+      <div className="chart-heading">
+        <h2>{t('results.speedAndInputs')}</h2>
+        {selected ? (
+          <p className="hover-readout">
+            <strong>{n(selected.speedMps * 3.6)} km/h</strong>
+            <span>{t('results.distanceAfterStart', { distance: n(selected.distanceM) })}</span>
+          </p>
+        ) : (
+          <p className="chart-help">{t('results.legendHelp')}</p>
         )}
       </div>
       <svg
+        ref={svgRef}
         className="lap-chart"
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={t('results.chartAria')}
-        onPointerMove={(event) => onSelectedSample(cursorIndex(event, result.samples.length))}
+        onPointerMove={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect()
+          const pointerX = ((event.clientX - rect.left) / rect.width) * width
+          const ratio = Math.max(0, Math.min(1, (pointerX - LEFT) / plotWidth))
+          onSelectedSample(sampleAt(samples, ratio * trackLengthM))
+        }}
         onPointerLeave={() => onSelectedSample(null)}
       >
-        {[0, 0.5, 1].map((ratio) => (
-          <line
-            key={ratio}
-            x1={PAD.left}
-            y1={PAD.top + ratio * (H - PAD.top - PAD.bottom)}
-            x2={W - PAD.right}
-            y2={PAD.top + ratio * (H - PAD.top - PAD.bottom)}
-            className="chart-grid"
-          />
+        {corners.map((corner) => {
+          const startM = (corner.brake ?? samples[corner.startIndex]).distanceM
+          const brakedSamples = brakedSpan(samples, corner)
+          // A zone that crosses the start line is drawn as its two ends.
+          const endM =
+            brakedSamples > 0
+              ? samples[(corner.startIndex + brakedSamples) % samples.length].distanceM
+              : startM
+          const pieces =
+            endM >= startM
+              ? [[startM, endM]]
+              : [
+                  [startM, trackLengthM],
+                  [0, endM],
+                ]
+          return (
+            <g
+              key={corner.number}
+              className={`chart-corner${corner.number === activeCorner?.number ? ' active' : ''}`}
+            >
+              {pieces.map(([from, to]) => (
+                <rect
+                  key={from}
+                  x={x(from)}
+                  y={TOP}
+                  width={Math.max(0, x(to) - x(from))}
+                  height={plotBottom - TOP}
+                />
+              ))}
+              <line x1={x(startM)} y1={TOP - 3} x2={x(startM)} y2={plotBottom} />
+              <text x={x(startM)} y={TOP - 8} textAnchor="middle">
+                {corner.number}
+              </text>
+            </g>
+          )
+        })}
+        {[topSpeed, (topSpeed + lowSpeed) / 2, lowSpeed].map((kph) => (
+          <g key={kph} className="chart-grid">
+            <line x1={LEFT} y1={speedY(kph)} x2={width - RIGHT} y2={speedY(kph)} />
+            <text x={LEFT - 8} y={speedY(kph) + 4} textAnchor="end" className="axis-label">
+              {kph === topSpeed ? `${kph} km/h` : kph}
+            </text>
+          </g>
         ))}
-        {distanceLabels.map(({ ratio, label }) => (
+        {ticks.map((tick) => (
           <text
-            key={ratio}
-            x={PAD.left + ratio * (W - PAD.left - PAD.right)}
-            y={H - 7}
-            textAnchor="middle"
+            key={tick}
+            x={x(tick)}
+            y={height - 5}
+            textAnchor={tick ? 'middle' : 'start'}
             className="axis-label"
           >
-            {label}
+            {tick === 0 ? '0' : `${n(tick)} m`}
           </text>
         ))}
-        <text x="5" y={PAD.top + 4} className="axis-label">
-          {maxSpeed}
-        </text>
-        <text x="18" y={H - PAD.bottom + 4} className="axis-label">
-          0
-        </text>
-        <path
-          d={`${speedPath} L ${W - PAD.right} ${H - PAD.bottom} L ${PAD.left} ${H - PAD.bottom} Z`}
-          className="speed-area"
-        />
         <path d={speedPath} className="speed-line" />
-        <path d={throttlePath} className="throttle-line" />
-        <path d={brakePath} className="brake-line" />
-        {cursorX !== null && (
-          <>
-            <line x1={cursorX} y1={PAD.top} x2={cursorX} y2={H - PAD.bottom} className="chart-cursor" />
-            <circle
-              cx={cursorX}
-              cy={PAD.top + ((maxSpeed - speeds[selectedSample!]) / maxSpeed) * (H - PAD.top - PAD.bottom)}
-              r="4"
-              className="cursor-dot"
-            />
-          </>
+        <text x={LEFT - 8} y={throttleTop + LANE - 3} textAnchor="end" className="axis-label">
+          {t('results.legendThrottle')}
+        </text>
+        <path d={lane(throttleTop, 'throttle')} className="throttle-line" />
+        <text x={LEFT - 8} y={brakeTop + LANE - 3} textAnchor="end" className="axis-label">
+          {t('results.legendBrake')}
+        </text>
+        <path d={lane(brakeTop, 'brake')} className="brake-line" />
+        {selected && (
+          <g className="chart-cursor">
+            <line x1={x(selected.distanceM)} y1={TOP} x2={x(selected.distanceM)} y2={plotBottom} />
+            <circle cx={x(selected.distanceM)} cy={speedY(selected.speedMps * 3.6)} r="4.5" />
+          </g>
         )}
       </svg>
-      <div className="chart-legend">
-        <span className="speed-key">{t('results.legendSpeed')}</span>
-        <span className="throttle-key">{t('results.legendThrottle')}</span>
-        <span className="brake-key">{t('results.legendBrake')}</span>
-        <span className="chart-help">{t('results.legendHelp')}</span>
-      </div>
     </section>
   )
+}
+
+/** How many samples of a corner are braked, counted from its braking point. */
+function brakedSpan(samples: LapSample[], corner: LapCorner): number {
+  let span = 0
+  while (span < corner.sampleSpan && samples[(corner.startIndex + span) % samples.length].mode === 'brake')
+    span += 1
+  return span
 }

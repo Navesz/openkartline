@@ -1,29 +1,7 @@
 import { useRef, useState } from 'react'
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  CircleGauge,
-  Flag,
-  Gauge,
-  Image as ImageIcon,
-  MapPin,
-  Ruler,
-  Sparkles,
-  Trash2,
-  UserRound,
-  Weight,
-  Zap,
-} from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, MapPin, Trash2 } from 'lucide-react'
 import { KART_PRESETS, PRESETS, REAL_TRACK_KEYS, kartPresetKeyFor, toKartInput } from '../domain/presets'
-import type {
-  KartInput,
-  Point,
-  ResultNote,
-  SimulationSettings,
-  TrackInput,
-  ValidationIssue,
-} from '../domain/types'
+import type { KartInput, Point, ResultNote, TrackInput, ValidationIssue } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
 import { noteForError } from '../domain/localisedError'
 import { useI18n } from '../i18n/context'
@@ -37,21 +15,17 @@ interface NumberFieldProps {
   max: number
   step?: number
   hint?: string
-  icon?: React.ReactNode
   onChange: (value: number) => void
 }
 
-function NumberField({ id, label, value, unit, min, max, step = 1, hint, icon, onChange }: NumberFieldProps) {
+function NumberField({ id, label, value, unit, min, max, step = 1, hint, onChange }: NumberFieldProps) {
   // Keep what the user typed while it is still incomplete ("", "-", "1."), so
   // the field can be cleared and retyped instead of snapping to 0 on the first
   // keystroke. Committed values still flow out as numbers.
   const [draft, setDraft] = useState<string | null>(null)
   return (
     <label className="field" htmlFor={id}>
-      <span className="field-label">
-        {icon}
-        {label}
-      </span>
+      <span className="field-label">{label}</span>
       <span className="input-with-unit">
         <input
           id={id}
@@ -78,11 +52,11 @@ function NumberField({ id, label, value, unit, min, max, step = 1, hint, icon, o
 interface ControlPanelProps {
   track: TrackInput
   kart: KartInput
-  settings: SimulationSettings
+  safetyMarginM: number
   issues: ValidationIssue[]
   onTrack: (patch: Partial<TrackInput>) => void
   onKart: (patch: Partial<KartInput>) => void
-  onSettings: (patch: Partial<SimulationSettings>) => void
+  onSafetyMargin: (safetyMarginM: number) => void
   onPreset: (key: string) => void
   onPointChange: (index: number, point: Point) => void
   onPointRemove: (index: number) => void
@@ -163,11 +137,11 @@ function KeyboardCalibration({
 export function ControlPanel({
   track,
   kart,
-  settings,
+  safetyMarginM,
   issues,
   onTrack,
   onKart,
-  onSettings,
+  onSafetyMargin,
   onPreset,
   onPointChange,
   onPointRemove,
@@ -205,17 +179,9 @@ export function ControlPanel({
   return (
     <aside className="control-panel" aria-label={t('panel.ariaConfig')}>
       <section className="panel-section">
-        <div className="section-heading">
-          <div>
-            <span className="step-number">01</span>
-            <span className="eyebrow">{t('panel.trackEyebrow')}</span>
-            <h2>{t('panel.trackHeading')}</h2>
-          </div>
-        </div>
+        <h2>{t('panel.trackHeading')}</h2>
         <label className="field" htmlFor="preset">
-          <span className="field-label">
-            <Flag size={15} /> {t('panel.startFromExample')}
-          </span>
+          <span className="field-label">{t('panel.startFromExample')}</span>
           <span className="select-wrap">
             <select id="preset" value={trackPresetKey} onChange={(event) => onPreset(event.target.value)}>
               {/* Reachable whenever the track is not a preset: imported,
@@ -226,11 +192,6 @@ export function ControlPanel({
                   {t('panel.trackCustom')}
                 </option>
               )}
-              <optgroup label={t('panel.syntheticGroup')}>
-                <option value="technical">{t('panel.trackAurora')}</option>
-                <option value="oval">{t('panel.trackOval')}</option>
-                <option value="hairpin">{t('panel.trackHairpin')}</option>
-              </optgroup>
               <optgroup label={t('panel.realGroup')}>
                 {/* Rendered from the presets rather than retyped. These are
                     proper nouns, identical in every locale, so a second copy
@@ -243,6 +204,11 @@ export function ControlPanel({
                   </option>
                 ))}
               </optgroup>
+              <optgroup label={t('panel.syntheticGroup')}>
+                <option value="technical">{t('panel.trackAurora')}</option>
+                <option value="oval">{t('panel.trackOval')}</option>
+                <option value="hairpin">{t('panel.trackHairpin')}</option>
+              </optgroup>
             </select>
             <ChevronDown size={15} />
           </span>
@@ -252,50 +218,6 @@ export function ControlPanel({
             {t('panel.trackAttribution', { attribution: track.attribution })}
           </p>
         )}
-        <label className="field" htmlFor="track-name">
-          <span className="field-label">{t('panel.trackName')}</span>
-          <input
-            id="track-name"
-            value={track.name}
-            maxLength={120}
-            onChange={(event) => onTrack({ name: event.target.value })}
-          />
-        </label>
-        <div className="two-columns">
-          <NumberField
-            id="track-width"
-            label={t('panel.width')}
-            value={track.widthM}
-            unit="m"
-            min={0.1}
-            max={20}
-            step={0.5}
-            icon={<Ruler size={15} />}
-            onChange={(widthM) => onTrack({ widthM })}
-          />
-          <label className="field" htmlFor="direction">
-            <span className="field-label">{t('panel.direction')}</span>
-            <span className="select-wrap">
-              <select
-                id="direction"
-                value={track.direction}
-                onChange={(event) => onTrack({ direction: event.target.value as TrackInput['direction'] })}
-              >
-                <option value="clockwise">{t('panel.clockwise')}</option>
-                <option value="counterclockwise">{t('panel.counterclockwise')}</option>
-              </select>
-              <ChevronDown size={15} />
-            </span>
-          </label>
-        </div>
-        <div className="track-meta">
-          <span>{t('panel.pointsCount', { count: track.centerline.length })}</span>
-          <span>
-            {track.background && track.background.scaleMPerPx === undefined
-              ? t('panel.noScaleWarning')
-              : t('panel.metersCoordinates')}
-          </span>
-        </div>
         <div className="import-tools">
           <span className="field-label">{t('panel.traceFromReal')}</span>
           <div className="import-tools-row">
@@ -347,11 +269,54 @@ export function ControlPanel({
           )}
           {track.background && <KeyboardCalibration onCalibrate={onCalibrate} />}
         </div>
+        <div className="two-columns track-shape">
+          <NumberField
+            id="track-width"
+            label={t('panel.width')}
+            value={track.widthM}
+            unit="m"
+            min={0.1}
+            max={20}
+            step={0.5}
+            onChange={(widthM) => onTrack({ widthM })}
+          />
+          <label className="field" htmlFor="direction">
+            <span className="field-label">{t('panel.direction')}</span>
+            <span className="select-wrap">
+              <select
+                id="direction"
+                value={track.direction}
+                onChange={(event) => onTrack({ direction: event.target.value as TrackInput['direction'] })}
+              >
+                <option value="clockwise">{t('panel.clockwise')}</option>
+                <option value="counterclockwise">{t('panel.counterclockwise')}</option>
+              </select>
+              <ChevronDown size={15} />
+            </span>
+          </label>
+        </div>
         {selectedPoint && (
           <details className="point-editor">
             <summary>
-              <Ruler size={15} /> {t('panel.editPointSummary')} <ChevronDown size={14} />
+              {t('panel.editPointSummary')} <ChevronDown size={16} />
             </summary>
+            <label className="field" htmlFor="track-name">
+              <span className="field-label">{t('panel.trackName')}</span>
+              <input
+                id="track-name"
+                value={track.name}
+                maxLength={120}
+                onChange={(event) => onTrack({ name: event.target.value })}
+              />
+            </label>
+            <div className="track-meta">
+              <span>{t('panel.pointsCount', { count: track.centerline.length })}</span>
+              <span>
+                {track.background && track.background.scaleMPerPx === undefined
+                  ? t('panel.noScaleWarning')
+                  : t('panel.metersCoordinates')}
+              </span>
+            </div>
             <div className="point-picker">
               <button
                 type="button"
@@ -435,17 +400,9 @@ export function ControlPanel({
       </section>
 
       <section className="panel-section kart-section">
-        <div className="section-heading">
-          <div>
-            <span className="step-number">02</span>
-            <span className="eyebrow">{t('panel.kartEyebrow')}</span>
-            <h2>{t('panel.kartHeading')}</h2>
-          </div>
-        </div>
+        <h2>{t('panel.kartHeading')}</h2>
         <label className="field" htmlFor="kart-preset">
-          <span className="field-label">
-            <Sparkles size={15} /> {t('panel.category')}
-          </span>
+          <span className="field-label">{t('panel.category')}</span>
           <span className="select-wrap">
             <select
               id="kart-preset"
@@ -477,7 +434,6 @@ export function ControlPanel({
             min={1}
             max={INPUT_LIMITS.powerHpMax}
             step={0.5}
-            icon={<Zap size={15} />}
             onChange={(powerHp) => onKart({ powerHp })}
           />
           <NumberField
@@ -487,7 +443,6 @@ export function ControlPanel({
             unit="km/h"
             min={10}
             max={180}
-            icon={<Gauge size={15} />}
             onChange={(topSpeedKph) => onKart({ topSpeedKph })}
           />
           <NumberField
@@ -497,7 +452,6 @@ export function ControlPanel({
             unit="kg"
             min={20}
             max={250}
-            icon={<Weight size={15} />}
             onChange={(kartMassKg) => onKart({ kartMassKg })}
           />
           <NumberField
@@ -507,13 +461,12 @@ export function ControlPanel({
             unit="kg"
             min={20}
             max={180}
-            icon={<UserRound size={15} />}
             onChange={(driverMassKg) => onKart({ driverMassKg })}
           />
         </div>
         <details className="advanced-settings">
           <summary>
-            <Sparkles size={15} /> {t('panel.advancedSettings')} <ChevronDown size={14} />
+            {t('panel.advancedSettings')} <ChevronDown size={16} />
           </summary>
           <div className="two-columns">
             <NumberField
@@ -540,28 +493,17 @@ export function ControlPanel({
             <NumberField
               id="margin"
               label={t('panel.margin')}
-              value={settings.safetyMarginM}
+              value={safetyMarginM}
               unit="m"
               min={0}
               max={3}
               step={0.1}
               hint={t('panel.marginHint')}
-              onChange={(safetyMarginM) => onSettings({ safetyMarginM })}
-            />
-            <NumberField
-              id="samples"
-              label={t('panel.samples')}
-              value={settings.sampleCount}
-              unit="pts"
-              min={64}
-              max={500}
-              step={1}
-              onChange={(sampleCount) => onSettings({ sampleCount })}
+              onChange={onSafetyMargin}
             />
           </div>
         </details>
         <div className="mass-summary">
-          <CircleGauge size={16} />
           <span>{t('panel.totalMass')}</span>
           <strong>{kart.kartMassKg + kart.driverMassKg} kg</strong>
         </div>

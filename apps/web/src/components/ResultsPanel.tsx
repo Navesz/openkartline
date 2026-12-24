@@ -1,147 +1,235 @@
-import { AlertTriangle, ArrowRight, CircleGauge, Clock3, Gauge, Route } from 'lucide-react'
-import type { SimulationResult } from '../domain/types'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Copy, Printer, TriangleAlert } from 'lucide-react'
+import { cornerAt, type LapCorner, type LapPoint } from '../domain/corners'
+import type { KartInput, ResultNote, SimulationResult, TrackInput } from '../domain/types'
 import { useI18n } from '../i18n/context'
 import { formatLapTime } from '../i18n/formatNumber'
-import type { SimulationEvent } from '../domain/types'
-import type { Translate } from '../i18n/context'
+import type { MessageKey } from '../i18n/messages'
+import { kartLine, lapSummary } from './lapSummary'
 
 interface ResultsPanelProps {
+  track: TrackInput
+  /** The kart `result` was solved for. */
+  kart: KartInput
   result: SimulationResult | null
-  dirty: boolean
+  corners: LapCorner[]
+  /** Whether the lap on screen answers the inputs on screen. */
+  current: boolean
   selectedSample: number | null
   onSelect: (sampleIndex: number) => void
 }
 
-const eventLabelKey = {
-  brake: 'results.eventBrake',
-  apex: 'results.eventApex',
-  throttle: 'results.eventThrottle',
-} as const
-
 /**
- * The value line for an event, built at render.
- *
- * Producers store the raw station and speed rather than a rendered string, so
- * this follows the language toggle instead of freezing in whichever locale was
- * active when the lap was solved.
+ * The notes a driver has to see without opening anything: the lap came from the
+ * coarser model, or the line is closer to the edge than they asked.
  */
-function eventDetail(event: SimulationEvent, t: Translate): string {
-  if (event.kind === 'apex') {
-    return t('project.eventApex', { speed: (event.speedMps * 3.6).toFixed(0) })
-  }
-  return t(event.kind === 'brake' ? 'project.eventBrake' : 'project.eventThrottle', {
-    distance: event.sM.toFixed(0),
-  })
-}
+const URGENT: ReadonlySet<MessageKey> = new Set<MessageKey>([
+  'project.warningSolverFallback',
+  'project.warningEdgeGap',
+  'project.warningOverEdge',
+])
+const isUrgent = (note: ResultNote) => 'key' in note && URGENT.has(note.key)
 
-export function ResultsPanel({ result, dirty, selectedSample, onSelect }: ResultsPanelProps) {
+/** How long the button says "Copied", in milliseconds. */
+const COPIED_MS = 2500
+
+export function ResultsPanel({
+  track,
+  kart,
+  result,
+  corners,
+  current,
+  selectedSample,
+  onSelect,
+}: ResultsPanelProps) {
   const { t, n } = useI18n()
 
   if (!result)
     return (
       <aside className="results-panel empty-results" aria-label={t('results.ariaEmpty')}>
-        <div className="empty-orbit">
-          <CircleGauge size={28} />
-        </div>
         <h2>{t('results.emptyTitle')}</h2>
         <p>{t('results.emptyBody')}</p>
       </aside>
     )
 
-  const selected = selectedSample === null ? null : result.samples[selectedSample]
-  const visibleEvents = result.events.slice(0, 10)
+  const rendered = (note: ResultNote) => ('key' in note ? t(note.key, note.params) : note.text)
+  const urgent = result.warnings.filter(isUrgent)
+  const assumptions = result.warnings.filter((note) => !isUrgent(note))
+  const active = cornerAt(corners, selectedSample, result.samples.length)
+  const metres = (point: LapPoint | null) =>
+    point ? (
+      <>
+        {n(point.distanceM)}
+        <span className="unit"> m</span>
+      </>
+    ) : (
+      '–'
+    )
+
   return (
-    <aside className="results-panel" aria-label={t('results.ariaLabel')}>
-      <div className="result-title">
-        <div>
-          <span className="eyebrow">{t('results.stepLabel')}</span>
-          <h2>{dirty ? t('results.titleStale') : t('results.titleCurrent')}</h2>
-        </div>
-        <span className={`source-badge ${result.source}`}>
-          {result.source === 'api'
-            ? t('results.sourceApi')
-            : result.solver === 'browser-point-mass-v1'
-              ? t('results.sourceFallbackHeuristic')
-              : t('results.sourceFallback')}
-        </span>
-      </div>
-      {dirty && <div className="stale-note">{t('results.staleNote')}</div>}
-      <div className="hero-time">
-        <span>{t('results.estimatedLap')}</span>
-        <strong>{formatLapTime(result.lapTimeS)}</strong>
-        <small>{t('results.solverLabel', { solver: result.solver })}</small>
-      </div>
-      <div className="metric-grid">
-        <div>
-          <Route size={16} />
-          <span>{t('results.trackLength')}</span>
-          <strong>{n(result.trackLengthM)} m</strong>
-        </div>
-        <div>
-          <Gauge size={16} />
-          <span>{t('results.maxSpeed')}</span>
-          <strong>{n(result.maxSpeedMps * 3.6)} km/h</strong>
-        </div>
-        <div>
-          <Clock3 size={16} />
-          <span>{t('results.minSpeed')}</span>
-          <strong>{n(result.minSpeedMps * 3.6)} km/h</strong>
-        </div>
-      </div>
-      {selected && (
-        <div className="selected-readout">
-          <span>{t('results.pointLabel', { index: selected.index + 1 })}</span>
-          <strong>{n(selected.speedMps * 3.6)} km/h</strong>
-          <small>{t('results.distanceAfterStart', { distance: n(selected.distanceM) })}</small>
+    <aside className={`results-panel${current ? '' : ' outdated'}`} aria-label={t('results.ariaLabel')}>
+      <section className="lap-time">
+        <h2>{current ? t('results.estimatedLap') : t('results.previousLap')}</h2>
+        <p className="lap-figure">
+          <strong>{formatLapTime(result.lapTimeS)}</strong>
+          <span className="line-kind">{t('results.smoothBaseline')}</span>
+        </p>
+        <p className="line-note">{t('results.baselineNote')}</p>
+        <p className="kart-line">{kartLine(kart, t, n)}</p>
+        <dl className="lap-stats">
+          <div>
+            <dt>{t('results.trackLength')}</dt>
+            <dd>{n(result.trackLengthM)} m</dd>
+          </div>
+          <div>
+            <dt>{t('results.maxSpeed')}</dt>
+            <dd>{n(result.maxSpeedMps * 3.6)} km/h</dd>
+          </div>
+          <div>
+            <dt>{t('results.minSpeed')}</dt>
+            <dd>{n(result.minSpeedMps * 3.6)} km/h</dd>
+          </div>
+        </dl>
+      </section>
+
+      {urgent.length > 0 && (
+        <div className="urgent-notes">
+          <TriangleAlert size={16} />
+          <div>
+            {urgent.map((note, index) => (
+              <p key={index}>{rendered(note)}</p>
+            ))}
+          </div>
         </div>
       )}
-      <div className="events-heading">
-        <h3>{t('results.keyReferences')}</h3>
-        <span
-          aria-label={t('results.eventsShownAria', {
-            shown: visibleEvents.length,
-            total: result.events.length,
-          })}
-        >
-          {visibleEvents.length === result.events.length
-            ? visibleEvents.length
-            : t('results.eventsShown', { shown: visibleEvents.length, total: result.events.length })}
-        </span>
-      </div>
-      <ol className="event-list">
-        {visibleEvents.map((event, index) => {
-          const sample = result.samples[event.sampleIndex]
-          return (
-            <li key={`${event.kind}-${event.sampleIndex}`}>
-              <button
-                onClick={() => onSelect(event.sampleIndex)}
-                className={selectedSample === event.sampleIndex ? 'selected' : ''}
-              >
-                <span className={`event-index ${event.kind}`}>{index + 1}</span>
-                <span>
-                  <small>{t(eventLabelKey[event.kind])}</small>
-                  <strong>{eventDetail(event, t)}</strong>
-                  <em>{t('results.distanceFromStart', { distance: sample ? n(sample.distanceM) : '' })}</em>
-                </span>
-                <ArrowRight size={15} />
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-      {!!result.warnings.length && (
-        <details className="warnings">
-          <summary>
-            <AlertTriangle size={15} />{' '}
-            {result.warnings.length > 1
-              ? t('results.assumptionsPlural', { n: result.warnings.length })
-              : t('results.assumptionsSingular', { n: result.warnings.length })}
-          </summary>
-          {result.warnings.map((warning, index) => (
-            <p key={index}>{'key' in warning ? t(warning.key, warning.params) : warning.text}</p>
+
+      <section className="braking">
+        <h2 id="braking-title">{t('results.whereToBrake')}</h2>
+        {corners.length === 0 ? (
+          <p className="table-note">{t('results.noCorners')}</p>
+        ) : (
+          <>
+            <table className="braking-table" aria-labelledby="braking-title">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="visually-hidden">{t('results.columnCorner')}</span>
+                  </th>
+                  <th scope="col">{t('results.columnBrake')}</th>
+                  <th scope="col">{t('results.columnApex')}</th>
+                  <th scope="col">{t('results.columnThrottle')}</th>
+                  <th scope="col" className="own-notes">
+                    {t('results.columnNotes')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {corners.map((corner) => (
+                  <tr key={corner.number} className={corner.number === active?.number ? 'active' : ''}>
+                    <th scope="row">
+                      {/* Stretched over the row by the stylesheet, so the whole
+                          row takes the click and the table keeps its cells. */}
+                      <button
+                        onClick={() => onSelect(corner.startIndex)}
+                        aria-label={t('results.showCorner', { number: corner.number })}
+                        aria-pressed={corner.number === active?.number}
+                      >
+                        {corner.number}
+                      </button>
+                    </th>
+                    <td className="brake">{corner.brake ? metres(corner.brake) : t('results.liftOnly')}</td>
+                    <td>
+                      {n(corner.apex.speedMps * 3.6)}
+                      <span className="unit"> km/h</span>
+                    </td>
+                    <td className="throttle">{metres(corner.throttle)}</td>
+                    <td className="own-notes" />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="table-note">{t('results.tableNote')}</p>
+          </>
+        )}
+        <TakeAway text={lapSummary({ track, kart, result, corners }, t, n)} disabled={!current} />
+      </section>
+
+      <p className="print-note">
+        {t('app.footerDisclaimer')}
+        {track.attribution ? ` ${t('panel.trackAttribution', { attribution: track.attribution })}` : ''}
+      </p>
+
+      <details className="assumptions">
+        <summary>
+          {t('results.howSolved')} <ChevronDown size={16} />
+        </summary>
+        <ul>
+          {assumptions.map((note, index) => (
+            <li key={index}>{rendered(note)}</li>
           ))}
-        </details>
-      )}
+          <li>
+            {t('results.stationsNote', {
+              count: n(result.samples.length),
+              spacing: n(result.trackLengthM / result.samples.length, 1),
+            })}
+          </li>
+          {result.edgeGapM !== null && <li>{t('results.edgeGapNote', { gap: n(result.edgeGapM * 100) })}</li>}
+          <li>{t('results.solverLabel', { solver: result.solver })}</li>
+        </ul>
+      </details>
     </aside>
+  )
+}
+
+/**
+ * Copy and print: the two ways the table leaves the screen. Off while the lap
+ * belongs to earlier inputs, because on paper nothing says it is out of date.
+ */
+function TakeAway({ text, disabled }: { text: string; disabled: boolean }) {
+  const { t } = useI18n()
+  const [outcome, setOutcome] = useState<{ text: string; copied: boolean } | null>(null)
+  const fallback = useRef<HTMLTextAreaElement>(null)
+  // What was copied, or refused, is a particular lap. The next one starts over.
+  const shown = outcome?.text === text ? outcome : null
+
+  useEffect(() => {
+    if (!shown) return
+    if (!shown.copied) {
+      fallback.current?.focus()
+      fallback.current?.select()
+      return
+    }
+    const timer = window.setTimeout(() => setOutcome(null), COPIED_MS)
+    return () => window.clearTimeout(timer)
+  }, [shown])
+
+  const copy = async () => {
+    try {
+      // Absent outside a secure context, which throws here like a refusal does.
+      await navigator.clipboard.writeText(text)
+      setOutcome({ text, copied: true })
+    } catch {
+      setOutcome({ text, copied: false })
+    }
+  }
+
+  return (
+    <div className="take-away">
+      <div className="take-away-buttons">
+        <button onClick={() => void copy()} disabled={disabled}>
+          <Copy size={16} /> {shown?.copied ? t('results.copied') : t('results.copy')}
+        </button>
+        <button onClick={() => window.print()} disabled={disabled}>
+          <Printer size={16} /> {t('results.print')}
+        </button>
+      </div>
+      {/* Mounted before it has anything to say, or nothing is announced. */}
+      <p role="status" className={shown?.copied === false ? 'copy-failed' : 'visually-hidden'}>
+        {shown ? t(shown.copied ? 'results.copyDone' : 'results.copyFailed') : ''}
+      </p>
+      {shown?.copied === false && (
+        <textarea ref={fallback} readOnly rows={8} value={text} aria-label={t('results.copyTextAria')} />
+      )}
+    </div>
   )
 }

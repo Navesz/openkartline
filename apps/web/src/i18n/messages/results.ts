@@ -2,59 +2,102 @@ import { defineMessages } from '../locales'
 
 export const results = defineMessages({
   'results.ariaEmpty': { en: 'Results', 'pt-BR': 'Resultados' },
-  'results.ariaLabel': { en: 'Simulation results', 'pt-BR': 'Resultados da simulação' },
-  'results.emptyTitle': {
-    en: 'Your reference lap will show up here',
-    'pt-BR': 'Sua referência aparecerá aqui',
-  },
+  'results.ariaLabel': { en: 'Lap results', 'pt-BR': 'Resultados da volta' },
+  'results.emptyTitle': { en: 'No lap yet', 'pt-BR': 'Nenhuma volta ainda' },
   'results.emptyBody': {
-    en: 'Adjust the track and the kart, then run the simulation.',
-    'pt-BR': 'Ajuste a pista e o kart, depois execute a simulação.',
+    en: 'The lap time and the braking points appear here as soon as the track can be solved.',
+    'pt-BR': 'O tempo de volta e os pontos de frenagem aparecem aqui assim que a pista puder ser calculada.',
   },
-  'results.stepLabel': { en: '03 · LAP PLAN', 'pt-BR': '03 · PLANO DE VOLTA' },
-  'results.titleStale': { en: 'Previous reference', 'pt-BR': 'Referência anterior' },
-  'results.titleCurrent': { en: 'Reference lap', 'pt-BR': 'Linha de referência' },
-  'results.sourceApi': { en: 'MVP physics engine', 'pt-BR': 'Motor físico MVP' },
-  'results.sourceFallbackHeuristic': {
-    en: 'Local mode · estimate',
-    'pt-BR': 'Modo local · estimativa',
+
+  'results.estimatedLap': { en: 'Estimated lap', 'pt-BR': 'Volta estimada' },
+  'results.previousLap': { en: 'Previous lap', 'pt-BR': 'Volta anterior' },
+  // Beside the lap time, always: the time belongs to this line, and this line
+  // is not the fastest one.
+  'results.smoothBaseline': { en: 'smooth baseline', 'pt-BR': 'linha-base suave' },
+  'results.baselineNote': {
+    en: 'A smooth line that stays on the track. Not the fastest one.',
+    'pt-BR': 'Uma linha suave que fica dentro da pista. Não é a mais rápida.',
   },
-  'results.sourceFallback': { en: 'Local fallback', 'pt-BR': 'Fallback local' },
-  'results.staleNote': {
-    en: 'Parameters changed. Re-run the simulation to update.',
-    'pt-BR': 'Parâmetros alterados. Simule novamente para atualizar.',
+  'results.kartLine': {
+    en: '{power} hp, {mass} kg with driver, grip {grip}',
+    'pt-BR': '{power} hp, {mass} kg com piloto, aderência {grip}',
   },
-  'results.estimatedLap': { en: 'ESTIMATED LAP', 'pt-BR': 'VOLTA ESTIMADA' },
-  'results.solverLabel': { en: 'model {solver}', 'pt-BR': 'modelo {solver}' },
   'results.trackLength': { en: 'Length', 'pt-BR': 'Extensão' },
-  'results.maxSpeed': { en: 'Top speed', 'pt-BR': 'Máxima' },
-  'results.minSpeed': { en: 'Min speed', 'pt-BR': 'Mínima' },
-  'results.pointLabel': { en: 'POINT {index}', 'pt-BR': 'PONTO {index}' },
+  'results.maxSpeed': { en: 'Fastest', 'pt-BR': 'Máxima' },
+  'results.minSpeed': { en: 'Slowest', 'pt-BR': 'Mínima' },
+
+  'results.whereToBrake': { en: 'Where to brake', 'pt-BR': 'Onde frear' },
+  'results.columnCorner': { en: 'Corner', 'pt-BR': 'Curva' },
+  'results.columnBrake': { en: 'Brake at', 'pt-BR': 'Freie em' },
+  'results.columnApex': { en: 'Slowest', 'pt-BR': 'Mínima' },
+  'results.columnThrottle': { en: 'Throttle at', 'pt-BR': 'Acelere em' },
+  'results.columnNotes': { en: 'My notes', 'pt-BR': 'Minhas anotações' },
+  'results.liftOnly': { en: 'lift off', 'pt-BR': 'só alivie' },
+  'results.showCorner': {
+    en: 'Show corner {number} on the map',
+    'pt-BR': 'Mostrar a curva {number} no mapa',
+  },
+  'results.noCorners': {
+    en: 'This kart takes the whole lap flat out.',
+    'pt-BR': 'Este kart faz a volta inteira de pé embaixo.',
+  },
+  'results.tableNote': {
+    en: 'Distances count from the start line, along the racing line.',
+    'pt-BR': 'As distâncias contam da linha de largada, ao longo da trajetória.',
+  },
+
+  'results.copy': { en: 'Copy', 'pt-BR': 'Copiar' },
+  'results.copied': { en: 'Copied', 'pt-BR': 'Copiado' },
+  'results.print': { en: 'Print', 'pt-BR': 'Imprimir' },
+  'results.copyDone': { en: 'Braking points copied.', 'pt-BR': 'Pontos de frenagem copiados.' },
+  'results.copyFailed': {
+    en: 'Your browser did not allow the copy. Nothing was copied: select the text below and copy it yourself.',
+    'pt-BR':
+      'Seu navegador não permitiu a cópia. Nada foi copiado: selecione o texto abaixo e copie você mesmo.',
+  },
+  'results.copyTextAria': { en: 'Braking points as text', 'pt-BR': 'Pontos de frenagem em texto' },
+  'results.copyLap': {
+    en: 'Estimated lap {time} (smooth baseline)',
+    'pt-BR': 'Volta estimada {time} (linha-base suave)',
+  },
+  'results.copyStats': {
+    en: 'Length {length} m, fastest {top} km/h, slowest {slowest} km/h',
+    'pt-BR': 'Extensão {length} m, máxima {top} km/h, mínima {slowest} km/h',
+  },
+  'results.copyBrake': { en: 'brake at {distance} m', 'pt-BR': 'freie em {distance} m' },
+  'results.copyLift': { en: 'lift off', 'pt-BR': 'só alivie' },
+  'results.copyApex': { en: 'slowest {speed} km/h', 'pt-BR': 'mínima {speed} km/h' },
+  'results.copyThrottle': { en: 'throttle at {distance} m', 'pt-BR': 'acelere em {distance} m' },
+  'results.copyWarning': {
+    en: 'An estimate, not checked against real laps. Made with {url}',
+    'pt-BR': 'Uma estimativa, não conferida com voltas reais. Feito em {url}',
+  },
+
+  'results.howSolved': { en: 'How this lap was solved', 'pt-BR': 'Como esta volta foi calculada' },
+  'results.stationsNote': {
+    en: 'Solved at {count} points around the lap, {spacing} m apart.',
+    'pt-BR': 'Calculada em {count} pontos ao longo da volta, a cada {spacing} m.',
+  },
+  'results.edgeGapNote': {
+    en: 'At its closest, the side of the kart is {gap} cm from the edge.',
+    'pt-BR': 'No ponto mais próximo, a lateral do kart fica a {gap} cm da borda.',
+  },
+  'results.solverLabel': { en: 'Solver: {solver}', 'pt-BR': 'Solver: {solver}' },
+
   'results.distanceAfterStart': {
     en: '{distance} m after the start',
     'pt-BR': '{distance} m após a largada',
   },
-  'results.keyReferences': { en: 'Key reference points', 'pt-BR': 'Referências principais' },
-  'results.eventsShownAria': {
-    en: '{shown} of {total} reference points shown',
-    'pt-BR': '{shown} de {total} referências exibidas',
-  },
-  'results.eventsShown': { en: '{shown} of {total}', 'pt-BR': '{shown} de {total}' },
-  'results.eventBrake': { en: 'BRAKING', 'pt-BR': 'FRENAGEM' },
-  'results.eventApex': { en: 'APEX', 'pt-BR': 'ÁPICE' },
-  'results.eventThrottle': { en: 'THROTTLE', 'pt-BR': 'RETOMADA' },
-  'results.distanceFromStart': { en: '{distance} m from the start', 'pt-BR': '{distance} m da largada' },
-  'results.assumptionsSingular': { en: '{n} analysis assumption', 'pt-BR': '{n} premissa da análise' },
-  'results.assumptionsPlural': { en: '{n} analysis assumptions', 'pt-BR': '{n} premissas da análise' },
-  'results.telemetryAria': { en: 'Simulated telemetry', 'pt-BR': 'Telemetria simulada' },
-  'results.simulatedLapEyebrow': { en: 'SIMULATED LAP', 'pt-BR': 'VOLTA SIMULADA' },
-  'results.speedAndInputs': { en: 'Speed and driver inputs', 'pt-BR': 'Velocidade e comandos' },
+  'results.telemetryAria': { en: 'Speed and pedals', 'pt-BR': 'Velocidade e pedais' },
+  'results.speedAndInputs': { en: 'Speed and pedals', 'pt-BR': 'Velocidade e pedais' },
   'results.chartAria': {
-    en: 'Synchronized chart of speed, throttle and brake through the lap',
-    'pt-BR': 'Gráfico sincronizado de velocidade, acelerador e freio ao longo da volta',
+    en: 'Speed, throttle and brake around the lap, with the braking zones numbered',
+    'pt-BR': 'Velocidade, acelerador e freio ao longo da volta, com as zonas de frenagem numeradas',
   },
-  'results.legendSpeed': { en: 'Speed', 'pt-BR': 'Velocidade' },
   'results.legendThrottle': { en: 'Throttle', 'pt-BR': 'Acelerador' },
   'results.legendBrake': { en: 'Brake', 'pt-BR': 'Freio' },
-  'results.legendHelp': { en: 'Hover to locate on track', 'pt-BR': 'Passe o cursor para localizar na pista' },
+  'results.legendHelp': {
+    en: 'Point at the chart to find the place on the map',
+    'pt-BR': 'Aponte no gráfico para achar o lugar no mapa',
+  },
 })

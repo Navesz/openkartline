@@ -4,11 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { GPS_LIMITS } from './domain/gpx'
+import { lapCorners } from './domain/corners'
 import { frameAtElapsed } from './domain/playback'
-import { DEFAULT_KART, PRESETS } from './domain/presets'
+import { DEFAULT_KART, DEFAULT_TRACK_KEY, PRESETS } from './domain/presets'
 import { simulateInBrowser } from './domain/simulator'
+import { stationCountFor } from './domain/stations'
 import { toProject } from './services/projectFile'
-import type { TrackInput } from './domain/types'
+import type { KartInput, SimulationResult, TrackInput } from './domain/types'
 import { I18nProvider } from './i18n/I18nProvider'
 
 /*
@@ -44,17 +46,63 @@ function renderApp() {
   )
 }
 
+/** The lap the app solves in the browser for these inputs. The solver is deterministic. */
+const solvedHere = (track: TrackInput, kart: KartInput = DEFAULT_KART): SimulationResult =>
+  simulateInBrowser({ track, kart, settings: { safetyMarginM: 0.15, sampleCount: stationCountFor(track) } })
+
+/** The lap time on screen, and whether it is offered as the current one. */
+const lapFigure = (container: HTMLElement) => container.querySelector('.lap-figure strong')?.textContent ?? ''
+const lapHeading = (container: HTMLElement) => container.querySelector('.lap-time h2')?.textContent ?? ''
+
+/** `m:ss.cc`, as `formatLapTime` writes the laps in this file, all under ten minutes. */
+const clock = (lapTimeS: number) => {
+  const centiseconds = Math.round(lapTimeS * 100)
+  const rest = (centiseconds % 6000) / 100
+  return `${Math.floor(centiseconds / 6000)}:${rest.toFixed(2).padStart(5, '0')}`
+}
+
 describe('OpenKartLine application', () => {
-  it('starts with a useful local demo and recalculates edited kart inputs', async () => {
-    const user = userEvent.setup()
-    renderApp()
+  it('opens on a real circuit, solved, with nothing to grab and nothing to press', async () => {
+    const { container } = renderApp()
     expect(screen.getByRole('heading', { name: /plan a faster lap/i })).toBeInTheDocument()
-    expect(await screen.findByText('Local mode')).toBeInTheDocument()
+    expect(await screen.findByText('Runs in your browser')).toBeInTheDocument()
+    expect(PRESETS[DEFAULT_TRACK_KEY].attribution).toMatch(/OpenStreetMap/)
+    expect(screen.getByLabelText('Circuit')).toHaveValue(DEFAULT_TRACK_KEY)
+    expect(lapHeading(container)).toBe('Estimated lap')
+    expect(lapFigure(container)).toBe(clock(solvedHere(PRESETS[DEFAULT_TRACK_KEY]).lapTimeS))
+    expect(screen.getByText('smooth baseline')).toBeInTheDocument()
+    expect(container.querySelectorAll('.control-point')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /recalculate|simulate/i })).toBeNull()
+  })
+
+  it('solves an edited kart by itself, once the typing stops', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
     const power = screen.getByLabelText(/power/i)
     await user.clear(power)
     await user.type(power, '20')
-    await user.click(screen.getByRole('button', { name: /recalculate lap/i }))
-    expect(await screen.findByText(/computed locally in the browser/i)).toBeInTheDocument()
+    const faster = solvedHere(PRESETS[DEFAULT_TRACK_KEY], { ...DEFAULT_KART, powerHp: 20 })
+    await vi.waitFor(() => expect(lapFigure(container)).toBe(clock(faster.lapTimeS)))
+    expect(lapHeading(container)).toBe('Estimated lap')
+    expect(container.querySelector('.run-message')).toHaveTextContent(
+      `Lap solved in your browser: ${clock(faster.lapTimeS)}.`,
+    )
+  })
+
+  it('turns the handles on with V or the button, and off with Escape', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const handles = () => container.querySelectorAll('.control-point').length
+    const all = PRESETS[DEFAULT_TRACK_KEY].centerline.length
+
+    await user.keyboard('v')
+    expect(handles()).toBe(all)
+    await user.keyboard('{Escape}')
+    expect(handles()).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Edit track' }))
+    expect(handles()).toBe(all)
+    await user.keyboard('h')
+    expect(handles()).toBe(0)
   })
 
   it('names the brand link after the text it shows, in both languages', async () => {
@@ -76,19 +124,20 @@ describe('OpenKartLine application', () => {
     // control point into the track.
     const user = userEvent.setup()
     renderApp()
-    expect(screen.getByText(/drag the points to adjust/i)).toBeInTheDocument()
+    await user.keyboard('v')
+    expect(screen.getByText(/drag a point to change the track/i)).toBeInTheDocument()
 
     await user.keyboard('{Control>}a{/Control}')
-    expect(screen.getByText(/drag the points to adjust/i)).toBeInTheDocument()
+    expect(screen.getByText(/drag a point to change the track/i)).toBeInTheDocument()
 
     await user.keyboard('a')
-    expect(screen.getByText(/click the background to add points/i)).toBeInTheDocument()
+    expect(screen.getByText(/click where the new point goes/i)).toBeInTheDocument()
   })
 
   it('offers a keyboard-operable numeric control-point editor', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(screen.getByText(/edit point by coordinates/i))
+    await user.click(screen.getByText(/name and coordinates/i))
     const xInput = screen.getByLabelText(/point 1 · x/i)
     await user.clear(xInput)
     await user.type(xInput, '7.5')
@@ -131,48 +180,63 @@ const API_RESULT = {
   warnings: [],
 }
 
+/**
+ * A connected engine whose answers are held until the test lets them go, in the
+ * order they were asked for.
+ */
+function heldEngine(answer: () => Response = () => apiResponse()) {
+  const asked: { body: { kart: { power_hp: number }; track: { name: string } }; release: () => void }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: unknown, init?: RequestInit) => {
+      if (String(input).includes('/health')) return new Response('{}', { status: 200 })
+      await new Promise<void>((release) => asked.push({ body: JSON.parse(String(init?.body)), release }))
+      return answer()
+    }),
+  )
+  return asked
+}
+
+const apiResponse = (result: unknown = API_RESULT) =>
+  new Response(JSON.stringify(result), { status: 200, headers: { 'Content-Type': 'application/json' } })
+
 describe('a result that lands after an edit', () => {
-  it('keeps the recalculate affordance instead of presenting a stale lap as current', async () => {
+  it('is dropped, and the edit gets its own answer', async () => {
     // The request has to be genuinely in flight for the edit to land inside it,
-    // so the engine path is used and its response is held open.
-    let release: (() => void) | undefined
-    const held = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: unknown) => {
-        if (String(input).includes('/health')) return new Response('{}', { status: 200 })
-        await held
-        return new Response(JSON.stringify(API_RESULT), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      }),
-    )
-
+    // so the engine path is used and its responses are held open. The first
+    // answer belongs to the kart as it was before the edit; put on screen, it
+    // would be a lap time for a kart nobody has.
+    const asked = heldEngine()
     const user = userEvent.setup()
-    renderApp()
-    expect(await screen.findByText('MVP engine connected')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /recalculate lap|simulate again/i }))
+    const { container } = renderApp()
+    expect(await screen.findByText('Python engine connected')).toBeInTheDocument()
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    const before = lapFigure(container)
 
     const power = screen.getByLabelText(/power/i)
     await user.clear(power)
     await user.type(power, '22')
+    await vi.waitFor(() => expect(asked.at(-1)!.body.kart.power_hp).toBe(22))
 
-    release!()
+    asked[0].release()
+    await act(async () => {})
+    expect(lapFigure(container)).toBe(before)
+    expect(lapHeading(container)).toBe('Previous lap')
 
-    expect(await screen.findByText(/the track changed while it was running/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /recalculate lap/i })).toBeInTheDocument()
+    asked.at(-1)!.release()
+    await vi.waitFor(() => expect(lapFigure(container)).toBe('0:10.00'))
+    expect(lapHeading(container)).toBe('Estimated lap')
+    expect(container.querySelector('.run-message')).toHaveTextContent(
+      'Lap solved by the Python engine: 0:10.00.',
+    )
   })
 })
 
 describe('run-bar announcements', () => {
-  it('scopes the live region to the message, not the Simulate button', () => {
-    // The button label flips on the first edit. With the whole bar as the live
-    // region a screen reader re-announced it mid-typing, and the result the
-    // region exists to report was lost in that noise.
+  it('scopes the live region to the message, not to the button beside it', () => {
+    // With the whole bar as the live region a screen reader announced the
+    // button as well, and the result the region exists to report was lost in
+    // that noise.
     const { container } = renderApp()
 
     const message = container.querySelector('.run-message')
@@ -185,67 +249,196 @@ describe('run-bar announcements', () => {
 })
 
 describe('restoring the example while a solve is in flight', () => {
-  it('keeps the restored example rather than the answer for the discarded track', async () => {
-    // `reset` installs its result synchronously. Without invalidating what is
-    // already in flight, the request for the previous track landed afterwards,
-    // replaced the restored example's result, and reported itself as current.
-    let release: (() => void) | undefined
-    const held = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: unknown) => {
-        if (String(input).includes('/health')) return new Response('{}', { status: 200 })
-        await held
-        return new Response(JSON.stringify(API_RESULT), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      }),
-    )
-
+  it('drops the answer for the discarded track', async () => {
+    // Without invalidating what is already in flight, the request for the
+    // previous track landed afterwards and reported itself as current.
+    const asked = heldEngine()
     const user = userEvent.setup()
-    renderApp()
-    expect(await screen.findByText('MVP engine connected')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /recalculate lap|simulate again/i }))
+    const { container } = renderApp()
+    expect(await screen.findByText('Python engine connected')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
+    await vi.waitFor(() => expect(asked.at(-1)!.body.track.name).toBe(PRESETS.oval.name))
+    const discarded = asked.at(-1)!
 
     await user.click(screen.getByRole('button', { name: /restore example/i }))
-    const restored = screen.getByText(/estimated lap/i).parentElement?.textContent
+    await vi.waitFor(() => expect(asked.at(-1)!.body.track.name).toBe(PRESETS[DEFAULT_TRACK_KEY].name))
 
-    release!()
-    await screen.findByText(/example restored|exemplo restaurado/i)
-
-    // The lap on screen is still the one the restore computed. The stale
-    // engine result carried lap_time_s 10, which would read 0:10.00.
-    expect(screen.getByText(/estimated lap/i).parentElement?.textContent).toBe(restored)
+    discarded.release()
+    await act(async () => {})
     expect(document.body.textContent).not.toContain('0:10.00')
+
+    asked.at(-1)!.release()
+    await vi.waitFor(() => expect(lapFigure(container)).toBe('0:10.00'))
   })
 })
 
-describe('stepping through history', () => {
-  it('marks the project stale from the toolbar, as Ctrl+Z does', async () => {
-    // The keyboard path called `markDirty`; the toolbar buttons called
-    // `trackHistory.undo` straight through. Undoing from the toolbar therefore
-    // changed the track while the panel still claimed the lap on screen was
-    // current for it. The Simulate button's own label is that claim: it reads
-    // "Simulate again" when current and "Recalculate lap" when stale.
+describe('every change of circuit shows a solved lap', () => {
+  /**
+   * What each commit painted: the road's outline and the line on it, whether
+   * the line was offered as this road's, and the lap time.
+   */
+  function watchPaint() {
+    const painted: { road: string; line: string | null; outdated: boolean; lap: string }[] = []
+    const read = () => {
+      const line = document.querySelector('.racing-line')
+      painted.push({
+        road: document.querySelector('.road')?.getAttribute('d') ?? '',
+        line: line?.querySelector('.line-casing')?.getAttribute('d') ?? null,
+        outdated: line?.classList.contains('outdated') ?? false,
+        lap: document.querySelector('.lap-figure strong')?.textContent ?? '',
+      })
+    }
+    const view = render(
+      <Profiler id="app" onRender={read}>
+        <I18nProvider>
+          <App />
+        </I18nProvider>
+      </Profiler>,
+    )
+    return { ...view, painted }
+  }
+
+  const pathOfLine = (result: SimulationResult) =>
+    `M ${result.samples
+      .map(({ position }) => `${position.x.toFixed(2)} ${position.y.toFixed(2)}`)
+      .join(' L ')} Z`
+
+  it('for all seven presets, with no commit that draws one line over another road', async () => {
+    const user = userEvent.setup()
+    const { painted, container } = watchPaint()
+    // One road may only ever carry one line, and the lap time that goes with it.
+    const expected = new Map(
+      Object.values(PRESETS).map((track) => {
+        const result = solvedHere(track)
+        return [pathOfLine(result), clock(result.lapTimeS)]
+      }),
+    )
+    const keys = Object.keys(PRESETS).filter((key) => key !== DEFAULT_TRACK_KEY)
+    for (const key of [...keys, DEFAULT_TRACK_KEY]) {
+      await user.selectOptions(screen.getByLabelText('Circuit'), key)
+      // Synchronously, with no button and nothing to wait for.
+      expect(lapFigure(container)).toBe(clock(solvedHere(PRESETS[key]).lapTimeS))
+      expect(lapHeading(container)).toBe('Estimated lap')
+    }
+
+    const roads = new Map<string, Set<string>>()
+    for (const frame of painted) {
+      expect(frame.outdated).toBe(false)
+      expect(expected.get(frame.line!)).toBe(frame.lap)
+      roads.set(frame.road, (roads.get(frame.road) ?? new Set()).add(frame.line!))
+    }
+    expect(roads.size).toBe(Object.keys(PRESETS).length)
+    expect([...roads.values()].every((lines) => lines.size === 1)).toBe(true)
+  }, 60_000)
+
+  it('on undo and redo across circuits too, and re-frames the map', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const view = () => container.querySelector('.track-svg')!.getAttribute('viewBox')
+    const first = { view: view(), lap: lapFigure(container) }
+
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
+    const second = { view: view(), lap: lapFigure(container) }
+    expect(second.lap).not.toBe(first.lap)
+
+    await user.click(screen.getByRole('button', { name: /undo/i }))
+    expect({ view: view(), lap: lapFigure(container) }).toEqual(first)
+    await user.click(screen.getByRole('button', { name: /redo/i }))
+    expect({ view: view(), lap: lapFigure(container) }).toEqual(second)
+  })
+
+  it('for an imported project and a GPS trace', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const { project } = toProject(PRESETS.hairpin, DEFAULT_KART, { safetyMarginM: 0.15, sampleCount: 64 })
+    await user.upload(
+      container.querySelector('input[type="file"][accept*="okl"]') as HTMLInputElement,
+      new File([JSON.stringify(project)], 'hairpin.okl.json', { type: 'application/json' }),
+    )
+    // Solved with the stations this track gets, whatever the file says: 64 of
+    // them would have been a different lap time with nothing to explain it.
+    await vi.waitFor(() => expect(lapFigure(container)).toBe(clock(solvedHere(PRESETS.hairpin).lapTimeS)))
+    expect(lapHeading(container)).toBe('Estimated lap')
+
+    const before = lapFigure(container)
+    const points = Array.from({ length: 24 }, (_, index) => {
+      const angle = (index / 24) * 2 * Math.PI
+      const lat = -22.5 + 0.0009 * Math.sin(angle)
+      const lon = -47.4 + 0.0016 * Math.cos(angle)
+      return `<trkpt lat="${lat}" lon="${lon}"></trkpt>`
+    })
+    await user.upload(
+      container.querySelector('input[type="file"][accept*="gpx"]') as HTMLInputElement,
+      new File([`<gpx><trk><trkseg>${points.join('')}</trkseg></trk></gpx>`], 'lap.gpx', {
+        type: 'application/gpx+xml',
+      }),
+    )
+    expect(await screen.findByText(/GPS imported/)).toBeInTheDocument()
+    expect(lapFigure(container)).not.toBe(before)
+    expect(lapHeading(container)).toBe('Estimated lap')
+  })
+
+  it('shows the old line as an old one while a point is being moved, then solves the new road', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const before = lapFigure(container)
+    await user.click(screen.getByText(/name and coordinates/i))
+    const x = screen.getByLabelText(/point 1 · x/i)
+    fireEvent.change(x, { target: { value: '-64' } })
+
+    expect(container.querySelector('.racing-line')).toHaveClass('outdated')
+    expect(lapHeading(container)).toBe('Previous lap')
+    expect(container.querySelectorAll('.corner-marker')).toHaveLength(0)
+
+    await vi.waitFor(() => expect(lapHeading(container)).toBe('Estimated lap'))
+    expect(container.querySelector('.racing-line')).not.toHaveClass('outdated')
+    expect(lapFigure(container)).not.toBe(before)
+  })
+
+  it('leaves the lap alone when only the name changes', async () => {
+    // The name does not move the road. Treated as an edit it would mark the
+    // lap as an old one on every keystroke.
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const line = container.querySelector('.line-casing')!.getAttribute('d')
+    await user.type(screen.getByLabelText(/track name/i), '!')
+    expect(lapHeading(container)).toBe('Estimated lap')
+    expect(container.querySelector('.line-casing')!.getAttribute('d')).toBe(line)
+    expect(container.querySelector('.racing-line')).not.toHaveClass('outdated')
+  })
+})
+
+describe('when the inputs cannot be solved', () => {
+  it('keeps the last lap, says it is the previous one, and does not let it be taken away', async () => {
+    const user = userEvent.setup()
+    const { container } = renderApp()
+    const power = screen.getByLabelText(/power/i)
+    await user.clear(power)
+    await user.type(power, '500')
+
+    expect(screen.getByText(/no lap for these values/i)).toBeInTheDocument()
+    expect(lapHeading(container)).toBe('Previous lap')
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled()
+    // The road has not changed, so the line on it is still a line on it.
+    expect(container.querySelector('.racing-line')).not.toHaveClass('outdated')
+  })
+})
+
+describe('an engine that turns up after the page', () => {
+  it('is asked again on request, which the browser solver is not', async () => {
+    const asked = heldEngine()
     const user = userEvent.setup()
     renderApp()
+    expect(screen.queryByRole('button', { name: /simulate again/i })).toBeNull()
 
-    await user.click(screen.getByText(/edit point by coordinates/i))
-    const xInput = screen.getByLabelText(/point 1 · x/i)
-    await user.clear(xInput)
-    await user.type(xInput, '12')
+    const again = await screen.findByRole('button', { name: /simulate again/i })
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    asked[0].release()
+    expect(await screen.findByText(/solved by the Python engine/i)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /recalculate lap/i }))
-    expect(await screen.findByRole('button', { name: /simulate again/i })).toBeInTheDocument()
-
-    const undo = screen.getByTitle(/undo/i)
-    expect(undo).toBeEnabled()
-    await user.click(undo)
-
-    expect(screen.getByRole('button', { name: /recalculate lap/i })).toBeInTheDocument()
+    await user.click(again)
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
   })
 })
 
@@ -258,13 +451,13 @@ describe('the track picker after undo', () => {
     const user = userEvent.setup()
     renderApp()
 
-    const picker = screen.getByLabelText(/start from an example/i)
+    const picker = screen.getByLabelText('Circuit')
     await user.selectOptions(picker, 'oval')
     expect(picker).toHaveValue('oval')
 
     await user.click(screen.getByTitle(/undo/i))
 
-    expect(picker).toHaveValue('technical')
+    expect(picker).toHaveValue(DEFAULT_TRACK_KEY)
 
     await user.click(screen.getByTitle(/redo/i))
     expect(picker).toHaveValue('oval')
@@ -274,10 +467,10 @@ describe('the track picker after undo', () => {
     const user = userEvent.setup()
     renderApp()
 
-    const picker = screen.getByLabelText(/start from an example/i)
-    expect(picker).toHaveValue('technical')
+    const picker = screen.getByLabelText('Circuit')
+    expect(picker).toHaveValue(DEFAULT_TRACK_KEY)
 
-    await user.click(screen.getByText(/edit point by coordinates/i))
+    await user.click(screen.getByText(/name and coordinates/i))
     const xInput = screen.getByLabelText(/point 1 · x/i)
     await user.clear(xInput)
     await user.type(xInput, '12')
@@ -362,38 +555,43 @@ describe('a GPS trace over the upload limit', () => {
 })
 
 describe('an undo with nothing to undo', () => {
-  it('leaves the lap on screen current', async () => {
+  it('leaves the lap on screen current, and what the page last said', async () => {
     // The toolbar buttons are disabled when there is nothing to step to, but
-    // Ctrl+Z is not, and it called `markDirty` unconditionally. Pressing it on
-    // a fresh project bumped the input version and relabelled the button, so
-    // the app claimed the lap it was showing had gone stale against a track
-    // nothing had touched -- and cancelled any solve still in flight.
+    // Ctrl+Z is not, and it marked the project stale unconditionally: the app
+    // claimed the lap it was showing had gone out of date against a track
+    // nothing had touched.
     const user = userEvent.setup()
-    renderApp()
-
-    expect(await screen.findByRole('button', { name: /simulate again/i })).toBeInTheDocument()
+    const { container } = renderApp()
+    await user.click(screen.getByRole('button', { name: /restore example/i }))
+    const said = container.querySelector('.run-message')!.textContent
+    expect(said).toMatch(/example restored/i)
 
     await user.keyboard('{Control>}z{/Control}')
     await user.keyboard('{Control>}y{/Control}')
 
-    expect(screen.getByRole('button', { name: /simulate again/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /recalculate lap/i })).not.toBeInTheDocument()
+    expect(lapHeading(container)).toBe('Estimated lap')
+    expect(container.querySelector('.run-message')!.textContent).toBe(said)
   })
 
-  it('still marks it stale when there is something to undo', async () => {
+  it('solves the lap again when there is something to undo, from either button or keys', async () => {
+    // The keyboard path marked the edit; the toolbar buttons once stepped the
+    // history straight through and left the lap for the other track on screen.
     const user = userEvent.setup()
-    renderApp()
+    const { container } = renderApp()
+    const original = lapFigure(container)
 
-    await user.click(screen.getByText(/edit point by coordinates/i))
-    const xInput = screen.getByLabelText(/point 1 · x/i)
-    await user.clear(xInput)
-    await user.type(xInput, '12')
-    await user.click(screen.getByRole('button', { name: /recalculate lap/i }))
-    expect(await screen.findByRole('button', { name: /simulate again/i })).toBeInTheDocument()
+    await user.click(screen.getByText(/name and coordinates/i))
+    fireEvent.change(screen.getByLabelText(/point 1 · x/i), { target: { value: '-60' } })
+    await vi.waitFor(() => expect(lapHeading(container)).toBe('Estimated lap'))
+    const edited = lapFigure(container)
+    expect(edited).not.toBe(original)
 
+    await user.click(screen.getByTitle(/undo/i))
+    await vi.waitFor(() => expect(lapFigure(container)).toBe(original))
+    await user.keyboard('{Control>}y{/Control}')
+    await vi.waitFor(() => expect(lapFigure(container)).toBe(edited))
     await user.keyboard('{Control>}z{/Control}')
-
-    expect(screen.getByRole('button', { name: /recalculate lap/i })).toBeInTheDocument()
+    await vi.waitFor(() => expect(lapFigure(container)).toBe(original))
   })
 })
 
@@ -428,8 +626,7 @@ describe('loading a circuit while a background photo is attached', () => {
 
   const photoIsAttached = () => screen.queryByLabelText(/known distance on the image/i) !== null
   const loadedWithPhoto = (name: string) =>
-    `${name} loaded. Adjust the points or run a simulation. ` +
-    'The background image is still attached: remove it if it does not show this circuit.'
+    `${name} loaded. ` + 'The background image is still attached: remove it if it does not show this circuit.'
 
   it('keeps the photo when the same circuit is loaded again', async () => {
     // The picker reads "Custom track" the moment a photo is attached, which is
@@ -438,7 +635,7 @@ describe('loading a circuit while a background photo is attached', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const picker = screen.getByLabelText(/start from an example/i)
+    const picker = screen.getByLabelText('Circuit')
     await importWithPhoto(user, container, PRESETS.oval)
     expect(await screen.findByLabelText(/known distance on the image/i)).toBeInTheDocument()
     expect(picker).toHaveValue('')
@@ -462,7 +659,7 @@ describe('loading a circuit while a background photo is attached', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const picker = screen.getByLabelText(/start from an example/i)
+    const picker = screen.getByLabelText('Circuit')
     await importWithPhoto(user, container, PRESETS.oval)
     expect(await screen.findByLabelText(/known distance on the image/i)).toBeInTheDocument()
 
@@ -479,7 +676,7 @@ describe('loading a circuit while a background photo is attached', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const picker = screen.getByLabelText(/start from an example/i)
+    const picker = screen.getByLabelText('Circuit')
     await importWithPhoto(user, container, PRESETS.oval)
     expect(await screen.findByLabelText(/known distance on the image/i)).toBeInTheDocument()
 
@@ -499,7 +696,7 @@ describe('loading a circuit while a background photo is attached', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const picker = screen.getByLabelText(/start from an example/i)
+    const picker = screen.getByLabelText('Circuit')
     await importWithPhoto(user, container, { ...PRESETS.hairpin, name: PRESETS.oval.name })
     expect(await screen.findByLabelText(/known distance on the image/i)).toBeInTheDocument()
 
@@ -516,7 +713,7 @@ describe('loading a circuit while a background photo is attached', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const picker = screen.getByLabelText(/start from an example/i)
+    const picker = screen.getByLabelText('Circuit')
     const nudged = PRESETS.adria.centerline.map((point, index) =>
       index === 0 ? { ...point, x: point.x + 0.5 } : point,
     )
@@ -533,11 +730,9 @@ describe('loading a circuit while a background photo is attached', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    await user.selectOptions(screen.getByLabelText(/start from an example/i), 'oval')
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
 
-    expect(container.querySelector('.run-message')).toHaveTextContent(
-      /^Validation Oval loaded\. Adjust the points or run a simulation\.$/,
-    )
+    expect(container.querySelector('.run-message')).toHaveTextContent(/^Validation Oval loaded\.$/)
   })
 })
 
@@ -552,7 +747,7 @@ describe('removing the last control point', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    await user.click(screen.getByText(/edit point by coordinates/i))
+    await user.click(screen.getByText(/name and coordinates/i))
     const editor = container.querySelector('details.point-editor') as HTMLDetailsElement
     expect(editor.open).toBe(true)
 
@@ -573,27 +768,21 @@ describe('removing the last control point', () => {
  * expects rather than whichever one happens to be selected. `App` seeds itself
  * from exactly these inputs, and the browser solver is deterministic.
  */
-const DEMO = simulateInBrowser({
-  track: PRESETS.technical,
-  kart: DEFAULT_KART,
-  settings: { safetyMarginM: 0.15, sampleCount: 200 },
-})
+const DEMO = solvedHere(PRESETS[DEFAULT_TRACK_KEY])
+const DEMO_CORNERS = lapCorners(DEMO.samples)
 
-/**
- * `POINT n` in the results panel, which is the selection every panel reads.
- *
- * The label alone, so it can be compared whole. The readout runs the point
- * straight into the speed -- `POINT 7634 km/h` -- and a substring match on that
- * accepted `POINT 7` followed by a speed starting with 6 as `POINT 76`.
- */
-const selectedPoint = (container: HTMLElement) =>
-  container.querySelector('.selected-readout > span')?.textContent ?? ''
+/** The sample every panel is on, as the chart's readout states it. */
+const readout = (container: HTMLElement) => container.querySelector('.hover-readout')?.textContent ?? ''
+
+/** What that readout says at a sample of the opening lap. Speed and distance together name one. */
+const readoutAt = (index: number) => {
+  const { speedMps, distanceM } = DEMO.samples[index]
+  return `${(speedMps * 3.6).toFixed(0)} km/h${distanceM.toFixed(0)} m after the start`
+}
 
 /** The simulated clock, as `elapsed / lap s`. */
 const playbackClock = (container: HTMLElement) =>
   container.querySelector('.playback-clock strong')?.textContent ?? ''
-
-const kph = (sampleIndex: number) => (DEMO.samples[sampleIndex].speedMps * 3.6).toFixed(0)
 
 /**
  * Drive the replay by hand.
@@ -633,7 +822,7 @@ const perFrameS = (rate: number) => 0.25 * rate
  * position over it means nothing until it is given one.
  */
 function chartWithBox(): Element {
-  const svg = screen.getByRole('img', { name: /synchronized chart/i })
+  const svg = screen.getByRole('img', { name: /speed, throttle and brake/i })
   Object.defineProperty(svg, 'getBoundingClientRect', {
     configurable: true,
     value: () => ({
@@ -686,7 +875,7 @@ describe('playing the lap back', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const toggle = screen.getByRole('button', { name: 'Animate' })
+    const toggle = screen.getByRole('button', { name: 'Watch the lap' })
     await user.click(toggle)
     expect(screen.getByRole('button', { name: 'Pause playback' })).toBeInTheDocument()
     expect(playbackClock(container)).toMatch(/^0\.00 \//)
@@ -717,26 +906,20 @@ describe('playing the lap back', () => {
       </Profiler>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Animate' }))
+    await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
     await runFrames(8)
     expect(playbackClock(container)).toBe(`2.00 / ${DEMO.lapTimeS.toFixed(2)} s`)
 
     // More power is a different lap time, so a commit painting the old clock
     // against the new lap cannot be mistaken for one from before the solve.
-    const faster = simulateInBrowser({
-      track: PRESETS.technical,
-      kart: { ...DEFAULT_KART, powerHp: 20 },
-      settings: { safetyMarginM: 0.15, sampleCount: 200 },
-    })
+    const faster = solvedHere(PRESETS[DEFAULT_TRACK_KEY], { ...DEFAULT_KART, powerHp: 20 })
     const newLap = ` / ${faster.lapTimeS.toFixed(2)} s`
     expect(faster.lapTimeS.toFixed(2)).not.toBe(DEMO.lapTimeS.toFixed(2))
 
-    const power = screen.getByLabelText(/power/i)
-    await user.clear(power)
-    await user.type(power, '20')
     painted.length = 0
-    await user.click(screen.getByRole('button', { name: /recalculate lap/i }))
-    expect(await screen.findByText(/computed locally in the browser/i)).toBeInTheDocument()
+    // In one change, so there is one new lap and not one for each digit.
+    fireEvent.change(screen.getByLabelText(/power/i), { target: { value: '20' } })
+    await vi.waitFor(() => expect(playbackClock(container)).toContain(newLap))
 
     const ofNewLap = painted.filter((clock) => clock.endsWith(newLap))
     expect(ofNewLap.length).toBeGreaterThan(0)
@@ -752,7 +935,7 @@ describe('playing the lap back', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    await user.click(screen.getByRole('button', { name: 'Animate' }))
+    await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
     await runFrames(4)
     expect(playbackClock(container)).toMatch(/^1\.00 \//)
 
@@ -773,7 +956,7 @@ describe('playing the lap back', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    await user.click(screen.getByRole('button', { name: 'Animate' }))
+    await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
     await runFrames(4)
     expect(playbackClock(container)).toMatch(/^1\.00 \//)
 
@@ -794,7 +977,7 @@ describe('playing the lap back', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    await user.click(screen.getByRole('button', { name: 'Animate' }))
+    await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
     await runFrames(4)
 
     const scrubbed = 10
@@ -804,7 +987,7 @@ describe('playing the lap back', () => {
     })
 
     expect(playbackClock(container)).toMatch(/^10\.00 \//)
-    expect(selectedPoint(container)).toBe(`POINT ${landing + 1}`)
+    expect(readout(container)).toBe(readoutAt(landing))
 
     // Back to start rewinds without pausing.
     await user.click(screen.getByRole('button', { name: 'Back to start' }))
@@ -822,25 +1005,24 @@ describe('playing the lap back', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const picked = DEMO.events[1].sampleIndex
-    await user.click(container.querySelectorAll<HTMLButtonElement>('.event-list button')[1])
-    expect(selectedPoint(container)).toBe(`POINT ${picked + 1}`)
+    const picked = DEMO_CORNERS[1].startIndex
+    await user.click(screen.getByRole('button', { name: 'Show corner 2 on the map' }))
+    expect(readout(container)).toBe(readoutAt(picked))
 
-    await user.click(screen.getByRole('button', { name: 'Animate' }))
+    await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
     await runFrames(8)
 
     const driving = frameAtElapsed(DEMO, 8 * perFrameS(1))!.index
     expect(driving).not.toBe(picked)
-    expect(selectedPoint(container)).toBe(`POINT ${driving + 1}`)
-    expect(container.querySelector('.hover-readout strong')?.textContent).toBe(kph(driving))
+    expect(readout(container)).toBe(readoutAt(driving))
 
     // The chart hands its hover straight to the selection when the lap is
     // still; while it plays that would fight the kart for the same state.
     fireEvent.pointerMove(chartWithBox(), { clientX: 377, clientY: 40 })
-    expect(selectedPoint(container)).toBe(`POINT ${driving + 1}`)
+    expect(readout(container)).toBe(readoutAt(driving))
 
-    await user.click(screen.getByRole('button', { name: 'Animate' }))
-    expect(selectedPoint(container)).toBe(`POINT ${picked + 1}`)
+    await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
+    expect(readout(container)).toBe(readoutAt(picked))
     expect(container.querySelector('.selected-kart circle')?.getAttribute('cx')).toBe(
       String(DEMO.samples[picked].position.x),
     )
@@ -855,104 +1037,88 @@ describe('picking a sample', () => {
     const user = userEvent.setup()
     const { container } = renderApp()
 
-    const fromPanel = DEMO.events[2].sampleIndex
-    await user.click(container.querySelectorAll<HTMLButtonElement>('.event-list button')[2])
-    expect(selectedPoint(container)).toBe(`POINT ${fromPanel + 1}`)
-    expect(container.querySelector('.hover-readout strong')?.textContent).toBe(kph(fromPanel))
+    const fromPanel = DEMO_CORNERS[2].startIndex
+    await user.click(screen.getByRole('button', { name: 'Show corner 3 on the map' }))
+    expect(readout(container)).toBe(readoutAt(fromPanel))
     expect(container.querySelector('.selected-kart circle')?.getAttribute('cx')).toBe(
       String(DEMO.samples[fromPanel].position.x),
     )
 
-    // Half a chart-width along the trace is sample 100 of 200; distinct from
-    // the panel's choice, so nothing here is satisfied by the previous state.
-    fireEvent.pointerMove(chartWithBox(), { clientX: 377, clientY: 40 })
-    expect(selectedPoint(container)).toBe('POINT 101')
-    expect(container.querySelector('.hover-readout strong')?.textContent).toBe(kph(100))
+    // Half way along the plot, which runs from 66 to 706 of the 720 pixels, is
+    // the sample nearest to half the lap's distance; distinct from the panel's
+    // choice, so nothing here is satisfied by the previous state.
+    const half = DEMO.trackLengthM / 2
+    const middle = DEMO.samples.reduce((nearest, sample) =>
+      Math.abs(sample.distanceM - half) < Math.abs(nearest.distanceM - half) ? sample : nearest,
+    )
+    fireEvent.pointerMove(chartWithBox(), { clientX: 386, clientY: 40 })
+    expect(readout(container)).toBe(readoutAt(middle.index))
     expect(container.querySelector('.selected-kart circle')?.getAttribute('cx')).toBe(
-      String(DEMO.samples[100].position.x),
+      String(middle.position.x),
     )
 
     // And the numbered markers on the map itself, the third way in.
-    const fromCanvas = DEMO.events[4].sampleIndex
+    const fromCanvas = DEMO_CORNERS[4].startIndex
     expect(fromCanvas).not.toBe(fromPanel)
-    fireEvent.click(container.querySelectorAll('.event-marker')[4])
-    expect(selectedPoint(container)).toBe(`POINT ${fromCanvas + 1}`)
-    expect(container.querySelector('.hover-readout strong')?.textContent).toBe(kph(fromCanvas))
+    fireEvent.click(container.querySelectorAll('.corner-marker')[4])
+    expect(readout(container)).toBe(readoutAt(fromCanvas))
     expect(container.querySelector('.selected-kart circle')?.getAttribute('cx')).toBe(
       String(DEMO.samples[fromCanvas].position.x),
     )
   })
 })
 
-describe('two solves in flight at once', () => {
-  it('keeps the sample a short lap cut the pick to, when a longer lap lands after it', async () => {
-    // `simulate` clears the pick as it starts, but Simulate comes back as soon
-    // as the status leaves 'running', and a refused upload sets it to 'error'.
-    // So a second solve can start before the first lands, and a sample picked
-    // after that start is still stored when both arrive. The first lap here is
-    // one sample long and can only show POINT 1. Unless `installResult` clamps
-    // the stored pick to that lap, the full lap landing next brings back a pick
-    // the screen had already stopped showing.
-    let releaseFirst: (() => void) | undefined
-    let releaseSecond: (() => void) | undefined
-    const first = new Promise<void>((resolve) => (releaseFirst = resolve))
-    const second = new Promise<void>((resolve) => (releaseSecond = resolve))
-    let solves = 0
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: unknown) => {
-        if (String(input).includes('/health')) return new Response('{}', { status: 200 })
-        solves += 1
-        if (solves === 1) {
-          await first
-          return new Response(JSON.stringify(API_RESULT), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          })
-        }
-        // Busy slots hand the solve to the browser, and with the inputs
-        // untouched that is the lap the app opened on.
-        await second
-        return new Response('{}', { status: 429 })
-      }),
-    )
-
+describe('a lap with fewer samples than the one before', () => {
+  it('cuts the pick to its own last sample, and does not bring the old one back', async () => {
+    // Every reader clamps the pick to the lap being drawn, so a pick past the
+    // end of a short lap shows as its last sample. The stored pick has to be
+    // cut as well, or the next long lap brings back a place the screen had
+    // already stopped showing.
+    let samples = 200
+    const lapOf = (count: number) => {
+      const lap = solvedHere(PRESETS[DEFAULT_TRACK_KEY])
+      return {
+        ...API_RESULT,
+        summary: { ...API_RESULT.summary, track_length_m: lap.samples[count - 1].distanceM },
+        samples: Array.from({ length: count }, (_, index) => {
+          const { position, distanceM, speedMps } = lap.samples[index]
+          return {
+            ...API_RESULT.samples[0],
+            s_m: distanceM,
+            x_m: position.x,
+            y_m: position.y,
+            speed_mps: speedMps,
+          }
+        }),
+      }
+    }
+    const asked = heldEngine(() => apiResponse(lapOf(samples)))
     const user = userEvent.setup()
     const { container } = renderApp()
-    expect(await screen.findByText('MVP engine connected')).toBeInTheDocument()
+    const again = await screen.findByRole('button', { name: /simulate again/i })
+    await vi.waitFor(() => expect(asked).toHaveLength(1))
+    asked[0].release()
+    expect(await screen.findByText(/solved by the Python engine/i)).toBeInTheDocument()
 
-    const simulateButton = screen.getByRole('button', { name: /simulate again/i })
-    await user.click(simulateButton)
-    expect(simulateButton).toBeDisabled()
+    fireEvent.pointerMove(chartWithBox(), { clientX: 720, clientY: 40 })
+    const cut = () => container.querySelector('.selected-kart circle')?.getAttribute('cx')
+    const at = (index: number) => String(lapOf(200).samples[index].x_m)
+    expect(cut()).toBe(at(199))
 
-    const trace = new File(['<gpx></gpx>'], 'huge.gpx', { type: 'application/gpx+xml' })
-    Object.defineProperty(trace, 'size', { value: GPS_LIMITS.uploadBytes + 1 })
-    await user.upload(container.querySelector('input[type="file"][accept*="gpx"]') as HTMLInputElement, trace)
-    expect(await screen.findByText(/exceeds the 16 MB limit/)).toBeInTheDocument()
-    expect(simulateButton).toBeEnabled()
-    await user.click(simulateButton)
-    await vi.waitFor(() => expect(solves).toBe(2))
+    samples = 20
+    await user.click(again)
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    asked[1].release()
+    await vi.waitFor(() => expect(cut()).toBe(at(19)))
 
-    // The panel lists only the lap's first ten events, so the pick is the last
-    // one it lists rather than the lap's last event.
-    const events = container.querySelectorAll<HTMLButtonElement>('.event-list button')
-    const picked = DEMO.events[events.length - 1].sampleIndex
-    expect(picked).toBeGreaterThan(0)
-    await user.click(events[events.length - 1])
-    expect(selectedPoint(container)).toBe(`POINT ${picked + 1}`)
-
-    // The engine's lap is ten seconds long, which is how it reads on screen.
-    releaseFirst!()
-    await vi.waitFor(() => expect(document.body.textContent).toContain('0:10.00'))
-    expect(selectedPoint(container)).toBe('POINT 1')
-
-    releaseSecond!()
-    expect(await screen.findByText(/computed locally in the browser/i)).toBeInTheDocument()
-    expect(document.body.textContent).not.toContain('0:10.00')
-    expect(selectedPoint(container)).toBe('POINT 1')
-    expect(container.querySelector('.selected-kart circle')?.getAttribute('cx')).toBe(
-      String(DEMO.samples[0].position.x),
+    samples = 200
+    await user.click(again)
+    await vi.waitFor(() => expect(asked).toHaveLength(3))
+    asked[2].release()
+    await vi.waitFor(() =>
+      expect(container.querySelectorAll('.line-casing')[0].getAttribute('d')!.length).toBeGreaterThan(1000),
     )
+    expect(cut()).toBe(at(19))
   })
 })
 
@@ -989,7 +1155,7 @@ describe('saving the project', () => {
     const saved = captureDownload()
     renderApp()
 
-    await user.selectOptions(screen.getByLabelText(/start from an example/i), 'oval')
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
     const power = screen.getByLabelText(/power/i)
     await user.clear(power)
     await user.type(power, '18')
@@ -1078,7 +1244,7 @@ describe('the language switch', () => {
     const user = userEvent.setup()
     renderApp()
 
-    await user.selectOptions(screen.getByLabelText(/start from an example/i), 'oval')
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
     expect(screen.getByText(/Validation Oval loaded\./)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'PT' }))
@@ -1106,9 +1272,7 @@ describe('the language switch', () => {
     )
     const user = userEvent.setup()
     renderApp()
-    expect(await screen.findByText('MVP engine connected')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /recalculate lap|simulate again/i }))
+    expect(await screen.findByText('Python engine connected')).toBeInTheDocument()
     expect(await screen.findByText(/responded with HTTP 500\./)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'PT' }))
@@ -1135,11 +1299,8 @@ describe('an engine that rejects several fields', () => {
             ),
       ),
     )
-    const user = userEvent.setup()
     const { container } = renderApp()
-    expect(await screen.findByText('MVP engine connected')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: /recalculate lap|simulate again/i }))
+    expect(await screen.findByText('Python engine connected')).toBeInTheDocument()
 
     expect(await screen.findByText(/rejected settings\.sample_count/)).toBeInTheDocument()
     expect(container.querySelector('.run-message')).toHaveTextContent(

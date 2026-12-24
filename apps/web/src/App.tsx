@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
-  CloudOff,
-  Download,
+  CircleAlert,
   LoaderCircle,
-  Play,
   Redo2,
+  RefreshCw,
   RotateCcw,
   Save,
   Undo2,
@@ -18,121 +17,134 @@ import { LapCharts } from './components/LapCharts'
 import { PlaybackBar } from './components/PlaybackBar'
 import { ResultsPanel } from './components/ResultsPanel'
 import { TrackCanvas, type EditorTool } from './components/TrackCanvas'
+import { lapCorners } from './domain/corners'
 import { GPS_LIMITS, parseGpsFile } from './domain/gpx'
 import { frameAtElapsed, wrapElapsed, type PlaybackRate } from './domain/playback'
-import { clonePoints, DEFAULT_KART, PRESETS, trackPresetKeyFor } from './domain/presets'
+import {
+  clonePoints,
+  DEFAULT_KART,
+  DEFAULT_TRACK_KEY,
+  PRESETS,
+  sharesLayout,
+  trackPresetKeyFor,
+} from './domain/presets'
 import { clampSelectedSample } from './domain/selection'
-import { simulateInBrowser } from './domain/simulator'
+import { stationCountFor } from './domain/stations'
 import {
   calibratedTrack,
   downscaleTrackImage,
   readImageFile,
   scaleFromCalibration,
 } from './domain/trackImage'
-import type { KartInput, ResultNote, SimulationResult, SimulationSettings, TrackInput } from './domain/types'
+import type { KartInput, ResultNote, TrackInput } from './domain/types'
 import { INPUT_LIMITS, validateSimulationInput } from './domain/validation'
 import { useHistory } from './hooks/useHistory'
+import { useLap } from './hooks/useLap'
 import { useI18n } from './i18n/context'
+import { formatLapTime } from './i18n/formatNumber'
 import { LOCALES, LOCALE_LABEL } from './i18n/locales'
-import { checkApiHealth, runSimulation } from './services/api'
+import { checkApiHealth } from './services/api'
 import { downloadProject, parseProject, toProject } from './services/projectFile'
 import { noteForError, notesForError } from './domain/localisedError'
 
-const DEFAULT_SETTINGS: SimulationSettings = { safetyMarginM: 0.15, sampleCount: 200 }
+/** The driver's own buffer to the edge, on top of half a kart, in metres. */
+const DEFAULT_MARGIN_M = 0.15
 
 function freshPreset(key: string): TrackInput {
-  const preset = PRESETS[key] ?? PRESETS.technical
+  const preset = PRESETS[key] ?? PRESETS[DEFAULT_TRACK_KEY]
   return { ...preset, centerline: clonePoints(preset.centerline) }
+}
+
+/** What the last action has to say, until the next edit. */
+interface Notice {
+  level: 'success' | 'error'
+  /**
+   * Parts, not rendered text. A message written in one locale used to sit in
+   * the run bar unchanged after the language toggle, because the string was
+   * built when the action happened rather than when it is shown. `{ text }`
+   * covers the pieces that come from somewhere else -- a thrown Error, or the
+   * engine's own wording -- which cannot be re-rendered.
+   */
+  notes: ResultNote[]
 }
 
 export default function App() {
   const { t, locale, setLocale } = useI18n()
-  const trackHistory = useHistory<TrackInput>(freshPreset('technical'))
+  const trackHistory = useHistory<TrackInput>(freshPreset(DEFAULT_TRACK_KEY))
+  const track = trackHistory.value
   /**
    * Read off the track rather than remembered. Undo and redo move the track
    * without going through any of the loaders, so a remembered key drifted:
    * loading Technical, loading Oval, then undoing left the picker naming Oval
    * over Technical's geometry.
    */
-  const trackPresetKey = useMemo(() => trackPresetKeyFor(trackHistory.value), [trackHistory.value])
+  const trackPresetKey = useMemo(() => trackPresetKeyFor(track), [track])
   const [kart, setKart] = useState<KartInput>(DEFAULT_KART)
-  const [settings, setSettings] = useState<SimulationSettings>(DEFAULT_SETTINGS)
-  const [result, setResult] = useState<SimulationResult>(() =>
-    simulateInBrowser({ track: freshPreset('technical'), kart: DEFAULT_KART, settings: DEFAULT_SETTINGS }),
-  )
+  const [safetyMarginM, setSafetyMarginM] = useState(DEFAULT_MARGIN_M)
+  // The station count follows the track. A project file carries one too, and it
+  // is written back, but a lap is never solved with a count nobody can see.
+  const sampleCount = useMemo(() => stationCountFor(track), [track])
+  const settings = useMemo(() => ({ safetyMarginM, sampleCount }), [safetyMarginM, sampleCount])
+  // Validation names its messages rather than rendering them, so it no longer
+  // depends on the locale and no longer re-runs on a language switch.
+  const issues = useMemo(() => validateSimulationInput(track, kart, settings), [track, kart, settings])
+  const hasErrors = issues.some((issue) => issue.level === 'error')
+
   const [selectedSample, setSelectedSample] = useState<number | null>(null)
-  const [tool, setTool] = useState<EditorTool>('edit')
+  const [tool, setTool] = useState<EditorTool>('view')
   const [playbackEnabled, setPlaybackEnabled] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [rate, setRate] = useState<PlaybackRate>(1)
   const [elapsedS, setElapsedS] = useState(0)
-  const [apiAvailable, setApiAvailable] = useState<boolean | null>(null)
-  const [status, setStatus] = useState<'idle' | 'running' | 'success' | 'error'>('success')
-  /**
-   * The status line as parts, not as rendered text. A message written in one
-   * locale used to sit in the run bar unchanged after the language toggle,
-   * because the string was built when the action happened rather than when it
-   * is shown. `{ text }` covers the pieces that come from somewhere else --
-   * a thrown Error, or the engine's own wording -- which cannot be re-rendered.
-   */
-  const [message, setMessage] = useState<ResultNote[]>([{ key: 'app.statusReady' }])
-  const [dirty, setDirty] = useState(false)
+  const [apiAvailable, setApiAvailable] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const unmounted = useRef(false)
-  const [fitRequest, setFitRequest] = useState(0)
   /**
-   * Bumped by every edit to the track, kart, or settings. A ref, not state:
-   * the closures that read it are snapshots taken at render, so a state copy
-   * would always compare equal to itself and never detect the edit.
+   * Bumped with every change that replaces the circuit rather than editing it.
+   * The map re-frames on it and the lap is solved on it, both before the next
+   * paint, so it has to go in the same commit as the change itself.
    */
-  const inputVersion = useRef(0)
-  /**
-   * The `inputVersion` the result on screen was computed for.
-   *
-   * A solve that resolves after a newer result is already displayed must not
-   * install itself over it. "Restore example" computes its result
-   * synchronously, so without this an in-flight request for the discarded
-   * track landed afterwards and replaced it.
-   */
-  const resultVersion = useRef(0)
-  const markDirty = useCallback(() => {
-    inputVersion.current += 1
-    setDirty(true)
+  const [replacement, setReplacement] = useState(0)
+  const replaced = useCallback(() => setReplacement((value) => value + 1), [])
+
+  const inputs = useMemo(() => ({ track, kart, settings }), [track, kart, settings])
+  // A browser result does not mean the engine is gone. `runSimulation` falls
+  // back on 429, and MAX_CONCURRENT_COMPUTATIONS is 2, so a second tab can
+  // momentarily take both slots -- latching false here stranded this tab on
+  // the browser solver until the window lost and regained focus. `/health`
+  // sits outside the compute semaphore, so it answers while both are busy.
+  const recheckEngine = useCallback(() => {
+    void checkApiHealth().then((available) => {
+      if (!unmounted.current) setApiAvailable(available)
+    })
   }, [])
+  const lap = useLap(inputs, {
+    valid: !hasErrors,
+    engineReady: apiAvailable,
+    replacement,
+    onEngineSilent: recheckEngine,
+  })
+  const { result } = lap
+  const corners = useMemo(() => (result ? lapCorners(result.samples) : []), [result])
+
   /**
-   * A solved lap is a new clock and a new sample range, so install all three
-   * together.
+   * A solved lap is a new clock and a new sample range, so all three change
+   * together: adjusted while rendering, before anything is painted.
    *
-   * The clock reset used to be an effect keyed on `result`, and an effect is a
-   * render late: `useEffect` is passive, so the commit that installed the lap
-   * painted once with the previous elapsed time -- folded modulo the new lap
-   * length by `wrapElapsed`. With playback open that put the kart, the chart
-   * cursor and the readout at an arbitrary point of the new lap before they
-   * snapped back to the start line.
-   *
-   * The selection clamp is not part of that fix, since nothing paints the
-   * stored index as it is: every reader goes through `safeSelectedSample`, which
-   * clamps against the lap being rendered. What it does is keep the stored pick
-   * the one on screen when two solves overlap. `simulate` clears the pick as it
-   * starts, but Simulate is disabled only while the status is 'running' or an
-   * input is invalid, and saving, importing or calibrating all set the status
-   * to something else. So a second solve can start before the first lands, and
-   * a sample picked after that is still stored when both arrive. A shorter
-   * first lap paints that pick cut to its own last sample; without the clamp,
-   * the longer lap landing next paints the original pick again.
+   * The clock reset used to be an effect keyed on the result, and an effect is
+   * a render late: the commit that installed the lap painted once with the
+   * previous elapsed time -- folded modulo the new lap length by `wrapElapsed`.
+   * With playback open that put the kart, the chart cursor and the readout at an
+   * arbitrary point of the new lap before they snapped back to the start line.
    */
-  const installResult = useCallback((next: SimulationResult) => {
-    setResult(next)
+  const [seenResult, setSeenResult] = useState(result)
+  if (seenResult !== result) {
+    setSeenResult(result)
     setElapsedS(0)
-    setSelectedSample((current) => clampSelectedSample(current, next))
-  }, [])
+    setSelectedSample((current) => clampSelectedSample(current, result))
+  }
+
   const fileInput = useRef<HTMLInputElement>(null)
-  // Validation names its messages rather than rendering them, so it no longer
-  // depends on the locale and no longer re-runs on a language switch.
-  const issues = useMemo(
-    () => validateSimulationInput(trackHistory.value, kart, settings),
-    [trackHistory.value, kart, settings],
-  )
-  const hasErrors = issues.some((issue) => issue.level === 'error')
   const playbackFrame = useMemo(
     () => (playbackEnabled ? frameAtElapsed(result, elapsedS) : null),
     [playbackEnabled, result, elapsedS],
@@ -140,6 +152,7 @@ export default function App() {
   // While the lap is playing back, the charts and the results panel follow the
   // kart instead of the pointer, so every panel reads the same instant.
   const safeSelectedSample = playbackFrame ? playbackFrame.index : clampSelectedSample(selectedSample, result)
+  const selectSample = (index: number | null) => setSelectedSample(clampSelectedSample(index, result))
 
   // One clock drives the whole replay. `rate` scales wall-clock advance only:
   // the simulated lap time and every channel stay exactly as solved, so 3x
@@ -184,26 +197,32 @@ export default function App() {
   }, [])
 
   /**
-   * Stepping through history changes the track, so it has to bump the input
-   * version like any other edit. The keyboard path did; the toolbar buttons
-   * called `trackHistory.undo` straight through, leaving a result for the
-   * other track presented as current and an in-flight solve uninvalidated.
+   * Stepping through history is one press for one change, so it says nothing
+   * and leaves the lap to follow, like any other edit. Stepping back to another
+   * circuit is a replacement: the old line has to go, and the map has to move,
+   * because the view was fitted to a track that may lie somewhere else.
    */
-  const undoEdit = useCallback(() => {
-    // Only when there is something to step to. The toolbar buttons are
-    // disabled at the ends of the history, but Ctrl+Z is not, and marking the
-    // project stale for a step that did not happen told the user their lap was
-    // out of date against a track nothing had touched.
-    if (!trackHistory.canUndo) return
-    trackHistory.undo()
-    markDirty()
-  }, [markDirty, trackHistory])
-  const redoEdit = useCallback(() => {
-    if (!trackHistory.canRedo) return
-    trackHistory.redo()
-    markDirty()
-  }, [markDirty, trackHistory])
+  const stepHistory = useCallback(
+    (target: TrackInput | undefined, step: () => void) => {
+      // The toolbar buttons are disabled at the ends of the history; the
+      // keyboard is not.
+      if (!target) return
+      if (!sharesLayout(track, target)) replaced()
+      setNotice(null)
+      step()
+    },
+    [replaced, track],
+  )
+  const undoEdit = useCallback(
+    () => stepHistory(trackHistory.previous, trackHistory.undo),
+    [stepHistory, trackHistory.previous, trackHistory.undo],
+  )
+  const redoEdit = useCallback(
+    () => stepHistory(trackHistory.next, trackHistory.redo),
+    [stepHistory, trackHistory.next, trackHistory.redo],
+  )
 
+  const hasPhoto = track.background !== undefined
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target
@@ -230,33 +249,32 @@ export default function App() {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       if (event.key.toLowerCase() === 'v') setTool('edit')
       else if (event.key.toLowerCase() === 'a') setTool('add')
-      else if (event.key.toLowerCase() === 'h') setTool('pan')
-      else if (event.key.toLowerCase() === 'c' && trackHistory.value.background) setTool('calibrate')
+      else if (event.key.toLowerCase() === 'h' || event.key === 'Escape') setTool('view')
+      else if (event.key.toLowerCase() === 'c' && hasPhoto) setTool('calibrate')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [markDirty, redoEdit, trackHistory, undoEdit])
+  }, [hasPhoto, redoEdit, undoEdit])
 
-  const updateTrack = useCallback(
-    (patch: Partial<TrackInput>) => {
-      trackHistory.set((current) => ({ ...current, ...patch }))
-      markDirty()
-    },
-    [markDirty, trackHistory],
-  )
-
+  const updateTrack = (patch: Partial<TrackInput>) => {
+    trackHistory.set((current) => ({ ...current, ...patch }))
+    setNotice(null)
+  }
   const updateKart = (patch: Partial<KartInput>) => {
     setKart((current) => ({ ...current, ...patch }))
-    markDirty()
+    setNotice(null)
   }
-  const updateSettings = (patch: Partial<SimulationSettings>) => {
-    setSettings((current) => ({ ...current, ...patch }))
-    markDirty()
+  const updateMargin = (next: number) => {
+    setSafetyMarginM(next)
+    setNotice(null)
   }
+
+  const succeed = (...notes: ResultNote[]) => setNotice({ level: 'success', notes })
+  const fail = (...notes: ResultNote[]) => setNotice({ level: 'error', notes })
 
   const selectPreset = (key: string) => {
     const next = freshPreset(key)
-    const photo = trackHistory.value.background
+    const photo = track.background
     // The photo stays, whichever circuit is loaded. What a photograph shows is
     // known only to the person looking at it: this app never reads the picture,
     // so a rule for when to drop it can only guess, and the run bar stated the
@@ -272,75 +290,22 @@ export default function App() {
     // wrong circuit is not left there in silence, and "remove" sits beside it
     // in the panel.
     trackHistory.set(photo ? { ...next, background: photo } : next)
-    setFitRequest((value) => value + 1)
+    replaced()
     setSelectedSample(null)
-    markDirty()
-    setMessage([
+    succeed(
       { key: 'app.statusPresetLoaded', params: { name: next.name } },
       ...(photo ? ([{ key: 'app.statusPresetKeptImage' }] as const) : []),
-    ])
-  }
-
-  const simulate = async () => {
-    if (hasErrors) {
-      setStatus('error')
-      setMessage([{ key: 'app.statusFixBeforeSimulating' }])
-      return
-    }
-    setStatus('running')
-    setMessage([{ key: 'app.statusSolving' }])
-    setSelectedSample(null)
-    const solvedVersion = inputVersion.current
-    try {
-      const next = await runSimulation({ track: trackHistory.value, kart, settings }, apiAvailable === true)
-      // Something newer is already on screen -- "Restore example" installs a
-      // result synchronously -- so this one describes inputs that no longer
-      // exist and has nothing to add.
-      if (solvedVersion < resultVersion.current) return
-      installResult(next)
-      resultVersion.current = solvedVersion
-      setStatus('success')
-      // The track can be edited while the request is in flight. Clearing the
-      // stale flag then hid the "Recalculate" affordance while the lap time on
-      // screen belonged to the track as it was before the edit.
-      const stillCurrent = inputVersion.current === solvedVersion
-      if (stillCurrent) setDirty(false)
-      setMessage([
-        {
-          key: stillCurrent
-            ? next.source === 'api'
-              ? 'app.statusSolvedApi'
-              : 'app.statusSolvedLocal'
-            : 'app.statusSolvedStale',
-        },
-      ])
-      // A browser result does not mean the engine is gone. `runSimulation` falls
-      // back on 429, and MAX_CONCURRENT_COMPUTATIONS is 2, so a second tab can
-      // momentarily take both slots -- latching false here stranded this tab on
-      // the browser solver until the window lost and regained focus. `/health`
-      // sits outside the compute semaphore, so it answers while both are busy.
-      if (apiAvailable && next.source === 'browser') {
-        void checkApiHealth().then((available) => {
-          if (!unmounted.current) setApiAvailable(available)
-        })
-      }
-    } catch (error) {
-      setStatus('error')
-      // The engine can reject several fields at once, one note each.
-      setMessage(notesForError(error, { key: 'app.statusSolveFailed' }))
-    }
+    )
   }
 
   const exportFile = () => {
     if (hasErrors) {
-      setStatus('error')
-      setMessage([{ key: 'app.statusFixBeforeSaving' }])
+      fail({ key: 'app.statusFixBeforeSaving' })
       return
     }
-    const built = toProject(trackHistory.value, kart, settings)
+    const built = toProject(track, kart, settings)
     downloadProject(built.project)
-    setMessage([{ key: 'app.statusProjectSaved' }, ...built.warnings])
-    setStatus('success')
+    succeed({ key: 'app.statusProjectSaved' }, ...built.warnings)
   }
 
   const importFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -348,33 +313,27 @@ export default function App() {
     event.target.value = ''
     if (!file) return
     if (file.size > INPUT_LIMITS.projectBytes) {
-      setStatus('error')
-      setMessage([{ key: 'app.statusProjectTooLarge' }])
+      fail({ key: 'app.statusProjectTooLarge' })
       return
     }
     try {
       const imported = parseProject(await file.text())
       trackHistory.reset(imported.track)
       setKart(imported.kart)
-      setSettings(imported.settings)
-      setFitRequest((value) => value + 1)
+      setSafetyMarginM(imported.settings.safetyMarginM)
+      replaced()
       setSelectedSample(null)
-      markDirty()
-      setStatus('success')
-      setMessage([
-        {
-          key:
-            imported.track.background && imported.track.background.scaleMPerPx === undefined
-              ? 'app.statusImportedNeedsScale'
-              : 'app.statusImported',
-          params: { name: file.name },
-        },
-      ])
+      succeed({
+        key:
+          imported.track.background && imported.track.background.scaleMPerPx === undefined
+            ? 'app.statusImportedNeedsScale'
+            : 'app.statusImported',
+        params: { name: file.name },
+      })
     } catch (error) {
-      setStatus('error')
       // A project can fail validation for several reasons at once, and the
       // run bar renders a list, so show all of them rather than the first.
-      setMessage(notesForError(error, { key: 'app.statusInvalidFile' }))
+      fail(...notesForError(error, { key: 'app.statusInvalidFile' }))
     }
   }
 
@@ -383,14 +342,11 @@ export default function App() {
       const image = await readImageFile(file)
       const background = downscaleTrackImage(image)
       trackHistory.set((current) => ({ ...current, background }))
-      setFitRequest((value) => value + 1)
-      markDirty()
-      setStatus('success')
-      setMessage([{ key: 'app.statusImageAdded' }])
+      replaced()
+      succeed({ key: 'app.statusImageAdded' })
       setTool('calibrate')
     } catch (error) {
-      setStatus('error')
-      setMessage([noteForError(error, { key: 'app.statusImageFailed' })])
+      fail(noteForError(error, { key: 'app.statusImageFailed' }))
     }
   }
 
@@ -400,19 +356,18 @@ export default function App() {
       delete next.background
       return next
     })
-    markDirty()
-    if (tool === 'calibrate') setTool('edit')
-    setMessage([{ key: 'app.statusImageRemoved' }])
+    if (tool === 'calibrate') setTool('view')
+    succeed({ key: 'app.statusImageRemoved' })
   }
 
   const applyCalibration = (pixelDistance: number, realMeters: number) => {
     const newScale = scaleFromCalibration(pixelDistance, realMeters)
     trackHistory.set((current) => calibratedTrack(current, newScale))
-    markDirty()
-    setFitRequest((value) => value + 1)
+    replaced()
+    // Tracing comes next: the photo now has a scale and the points are still
+    // the ones of whatever circuit was open.
     setTool('edit')
-    setStatus('success')
-    setMessage([{ key: 'app.statusScaleApplied', params: { scale: newScale.toFixed(3) } }])
+    succeed({ key: 'app.statusScaleApplied', params: { scale: newScale.toFixed(3) } })
   }
 
   const importGpsFile = async (file: File) => {
@@ -420,8 +375,7 @@ export default function App() {
     // decodes the whole file first, so a limit applied afterwards is one the
     // browser has already paid for.
     if (file.size > GPS_LIMITS.uploadBytes) {
-      setStatus('error')
-      setMessage([{ key: 'imports.gpsTooLarge', params: { limit: GPS_LIMITS.uploadBytes / 1024 / 1024 } }])
+      fail({ key: 'imports.gpsTooLarge', params: { limit: GPS_LIMITS.uploadBytes / 1024 / 1024 } })
       return
     }
     try {
@@ -434,42 +388,54 @@ export default function App() {
         void _replaced
         return { ...rest, centerline: imported.centerline, direction: imported.direction }
       })
-      setFitRequest((value) => value + 1)
+      replaced()
       setSelectedSample(null)
-      markDirty()
-      setStatus('success')
-      setMessage([
-        {
-          key: 'app.statusGpsImported',
-          params: {
-            raw: imported.pointCountRaw,
-            kept: imported.centerline.length,
-            km: (imported.lengthM / 1000).toFixed(2),
-          },
+      succeed({
+        key: 'app.statusGpsImported',
+        params: {
+          raw: imported.pointCountRaw,
+          kept: imported.centerline.length,
+          km: (imported.lengthM / 1000).toFixed(2),
         },
-      ])
+      })
     } catch (error) {
-      setStatus('error')
-      setMessage([noteForError(error, { key: 'app.statusGpsFailed' })])
+      fail(noteForError(error, { key: 'app.statusGpsFailed' }))
     }
   }
 
   const reset = () => {
-    const track = freshPreset('technical')
-    trackHistory.reset(track)
+    trackHistory.reset(freshPreset(DEFAULT_TRACK_KEY))
     setKart(DEFAULT_KART)
-    setSettings(DEFAULT_SETTINGS)
-    // Every input just changed, so anything already in flight is answering a
-    // question about a track that no longer exists.
-    inputVersion.current += 1
-    installResult(simulateInBrowser({ track, kart: DEFAULT_KART, settings: DEFAULT_SETTINGS }))
-    resultVersion.current = inputVersion.current
-    setDirty(false)
+    setSafetyMarginM(DEFAULT_MARGIN_M)
+    replaced()
     setSelectedSample(null)
-    setFitRequest((value) => value + 1)
-    setMessage([{ key: 'app.statusExampleRestored' }])
-    setStatus('success')
+    setTool('view')
+    succeed({ key: 'app.statusExampleRestored' })
   }
+
+  /**
+   * The run bar: what the last action said, or else where the lap stands. A lap
+   * that could not be solved is never left out, whatever else there is to say.
+   */
+  const solving = lap.waiting && apiAvailable
+  const status: 'running' | 'success' | 'error' =
+    lap.refusal.length || notice?.level === 'error' || (hasErrors && !notice)
+      ? 'error'
+      : solving
+        ? 'running'
+        : 'success'
+  const lapStatus = (): ResultNote[] => {
+    if (hasErrors) return [{ key: 'app.statusFixInputs' }]
+    if (lap.refusal.length) return lap.refusal
+    if (solving || !result) return [{ key: 'app.statusSolving' }]
+    return [
+      {
+        key: result.source === 'api' ? 'app.statusSolvedApi' : 'app.statusSolvedLocal',
+        params: { time: formatLapTime(result.lapTimeS) },
+      },
+    ]
+  }
+  const message = notice ? [...notice.notes, ...lap.refusal] : lapStatus()
 
   return (
     <div className="app-shell">
@@ -479,7 +445,7 @@ export default function App() {
       <header className="app-header">
         <a className="brand" href="./">
           <span className="brand-mark">
-            <BrandMark size={34} />
+            <BrandMark size={30} />
           </span>
           <span>
             <strong>{t('app.brandName')}</strong>
@@ -489,17 +455,7 @@ export default function App() {
             <span className="visually-hidden">{t('app.brandHome')}</span>
           </span>
         </a>
-        <div
-          className="header-status"
-          title={apiAvailable ? t('app.engineTitleConnected') : t('app.engineTitleLocal')}
-        >
-          <span className={apiAvailable ? 'online' : 'local'} />
-          {apiAvailable === null
-            ? t('app.engineChecking')
-            : apiAvailable
-              ? t('app.engineConnected')
-              : t('app.engineLocal')}
-        </div>
+        <p className="header-status">{t(apiAvailable ? 'app.engineConnected' : 'app.engineLocal')}</p>
         <nav className="header-actions" aria-label={t('app.projectActions')}>
           <div className="language-switch" role="group" aria-label={t('app.language')}>
             {LOCALES.map((option) => (
@@ -546,50 +502,79 @@ export default function App() {
       </header>
 
       <main>
-        <div className="intro-bar">
-          <div>
-            <span className="eyebrow">{t('app.introEyebrow')}</span>
+        <div className="lead">
+          <div className="lead-text">
             <h1>{t('app.introTitle')}</h1>
             <p>{t('app.introSubtitle')}</p>
           </div>
+          {/* The live region is the message alone. Wrapping the whole bar would
+              include the button, whose appearance a screen reader would then
+              announce in place of the result. */}
+          <div className={`run-bar ${status}`}>
+            <span className="run-message" role="status" aria-live="polite">
+              {status === 'running' ? (
+                <LoaderCircle className="spin" size={16} />
+              ) : status === 'error' ? (
+                <CircleAlert size={16} />
+              ) : (
+                <Check size={16} />
+              )}
+              <span>
+                {message.map((part) => ('key' in part ? t(part.key, part.params) : part.text)).join(' ')}
+              </span>
+            </span>
+            {/* Only with the engine: the browser solver is deterministic, so
+                asking it again could not change anything. */}
+            {apiAvailable && (
+              <button className="solve-again" onClick={lap.solveAgain} disabled={solving || hasErrors}>
+                <RefreshCw size={15} /> {t('app.runAgain')}
+              </button>
+            )}
+          </div>
           <div className="project-actions">
-            <button onClick={undoEdit} disabled={!trackHistory.canUndo} title={t('app.undo')}>
+            <button
+              onClick={undoEdit}
+              disabled={!trackHistory.canUndo}
+              title={t('app.undo')}
+              aria-label={t('app.undo')}
+            >
               <Undo2 size={16} />
             </button>
-            <button onClick={redoEdit} disabled={!trackHistory.canRedo} title={t('app.redo')}>
+            <button
+              onClick={redoEdit}
+              disabled={!trackHistory.canRedo}
+              title={t('app.redo')}
+              aria-label={t('app.redo')}
+            >
               <Redo2 size={16} />
             </button>
-            <button onClick={reset} title={t('app.restoreExample')}>
+            <button onClick={reset} title={t('app.restoreExample')} aria-label={t('app.restoreExample')}>
               <RotateCcw size={16} />
             </button>
           </div>
         </div>
         <div className="workspace-grid">
           <ControlPanel
-            track={trackHistory.value}
+            track={track}
             kart={kart}
-            settings={settings}
+            safetyMarginM={safetyMarginM}
             issues={issues}
             onTrack={updateTrack}
             onKart={updateKart}
-            onSettings={updateSettings}
+            onSafetyMargin={updateMargin}
             onPreset={selectPreset}
-            onPointChange={(index, point) => {
-              trackHistory.set((current) => ({
-                ...current,
-                centerline: current.centerline.map((candidate, candidateIndex) =>
+            onPointChange={(index, point) =>
+              updateTrack({
+                centerline: track.centerline.map((candidate, candidateIndex) =>
                   candidateIndex === index ? point : candidate,
                 ),
-              }))
-              markDirty()
-            }}
-            onPointRemove={(index) => {
-              trackHistory.set((current) => ({
-                ...current,
-                centerline: current.centerline.filter((_, candidateIndex) => candidateIndex !== index),
-              }))
-              markDirty()
-            }}
+              })
+            }
+            onPointRemove={(index) =>
+              updateTrack({
+                centerline: track.centerline.filter((_, candidateIndex) => candidateIndex !== index),
+              })
+            }
             onImageFile={importBackgroundImage}
             onRemoveImage={removeBackgroundImage}
             trackPresetKey={trackPresetKey}
@@ -598,11 +583,13 @@ export default function App() {
           />
           <div className="visual-workspace">
             <TrackCanvas
-              track={trackHistory.value}
+              track={track}
               result={result}
+              corners={corners}
+              lineFits={lap.onThisRoad}
               selectedSample={safeSelectedSample}
               tool={tool}
-              fitRequest={fitRequest}
+              fitRequest={replacement}
               playbackEnabled={playbackEnabled}
               playbackFrame={playbackFrame}
               onPlaybackToggle={() => {
@@ -617,40 +604,12 @@ export default function App() {
               onToolChange={setTool}
               onPointsChange={(centerline, checkpoint = true) => {
                 trackHistory.set((current) => ({ ...current, centerline }), checkpoint)
-                markDirty()
+                setNotice(null)
               }}
-              onSelectedSample={(index) => setSelectedSample(clampSelectedSample(index, result))}
+              onSelectedSample={selectSample}
               onCalibrate={applyCalibration}
             />
-            {/* The live region is the message alone. Wrapping the whole bar
-                included the Simulate button, whose label flips on the first
-                edit, so a screen reader re-announced the region mid-typing and
-                the actual result was lost in the noise. */}
-            <div className={`run-bar ${status}`}>
-              <span className="run-message" role="status" aria-live="polite">
-                {status === 'running' ? (
-                  <LoaderCircle className="spin" size={17} />
-                ) : status === 'error' ? (
-                  <CloudOff size={17} />
-                ) : (
-                  <Check size={17} />
-                )}
-                {message.map((part) => ('key' in part ? t(part.key, part.params) : part.text)).join(' ')}
-              </span>
-              <button
-                className="simulate-button"
-                onClick={simulate}
-                disabled={status === 'running' || hasErrors}
-              >
-                <Play size={17} fill="currentColor" />
-                {status === 'running'
-                  ? t('app.runCalculating')
-                  : dirty
-                    ? t('app.runRecalculate')
-                    : t('app.runAgain')}
-              </button>
-            </div>
-            {playbackFrame && (
+            {playbackFrame && result && (
               <PlaybackBar
                 frame={playbackFrame}
                 lapTimeS={result.lapTimeS}
@@ -664,26 +623,27 @@ export default function App() {
             {result && (
               <LapCharts
                 result={result}
+                corners={corners}
                 selectedSample={safeSelectedSample}
-                onSelectedSample={(index) =>
-                  playbackEnabled ? undefined : setSelectedSample(clampSelectedSample(index, result))
-                }
+                onSelectedSample={(index) => (playbackEnabled ? undefined : selectSample(index))}
               />
             )}
           </div>
           <ResultsPanel
+            track={track}
+            kart={lap.kart}
             result={result}
-            dirty={dirty}
+            corners={corners}
+            current={lap.current}
             selectedSample={safeSelectedSample}
-            onSelect={(index) => setSelectedSample(clampSelectedSample(index, result))}
+            onSelect={selectSample}
           />
         </div>
       </main>
       <footer>
-        <span>{t('app.footerTagline')}</span>
         <span>{t('app.footerDisclaimer')}</span>
         <a href="https://github.com/Navesz/openkartline" target="_blank" rel="noreferrer">
-          <Download size={14} /> {t('app.footerSource')}
+          {t('app.footerSource')}
         </a>
       </footer>
     </div>

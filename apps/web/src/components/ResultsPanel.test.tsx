@@ -1,0 +1,228 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { lapCorners, type LapCorner } from '../domain/corners'
+import { closedModeRuns } from '../domain/driveMode'
+import { DEFAULT_KART, PRESETS } from '../domain/presets'
+import { simulateInBrowser } from '../domain/simulator'
+import { stationCountFor } from '../domain/stations'
+import type { SimulationResult } from '../domain/types'
+import { I18nProvider } from '../i18n/I18nProvider'
+import { ResultsPanel } from './ResultsPanel'
+
+beforeEach(() => localStorage.clear())
+afterEach(() => vi.unstubAllGlobals())
+
+const track = PRESETS.adria
+const result = simulateInBrowser({
+  track,
+  kart: DEFAULT_KART,
+  settings: { safetyMarginM: 0.15, sampleCount: stationCountFor(track) },
+})
+const corners = lapCorners(result.samples)
+
+type Props = React.ComponentProps<typeof ResultsPanel>
+
+function renderPanel(overrides: Partial<Props> = {}) {
+  const props: Props = {
+    track,
+    kart: DEFAULT_KART,
+    result,
+    corners,
+    current: true,
+    selectedSample: null,
+    onSelect: vi.fn(),
+    ...overrides,
+  }
+  const panel = (next: Partial<Props> = {}) => (
+    <I18nProvider>
+      <ResultsPanel {...props} {...next} />
+    </I18nProvider>
+  )
+  const view = render(panel())
+  return { ...view, onSelect: props.onSelect, update: (next: Partial<Props>) => view.rerender(panel(next)) }
+}
+
+/** The clipboard, as something that remembers what it was given or turns it away. */
+function stubClipboard(writeText: (text: string) => Promise<void>) {
+  const spy = vi.fn(writeText)
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: spy } })
+  return spy
+}
+
+const cellsOf = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent)
+
+describe('the braking table', () => {
+  it('lists every braking zone of the lap, in order, with where it starts and ends', () => {
+    renderPanel()
+    const rows = within(screen.getByRole('table', { name: 'Where to brake' }))
+      .getAllByRole('row')
+      .slice(1)
+    const zones = closedModeRuns(result.samples.map((sample) => sample.mode)).filter(
+      (run) => run.mode === 'brake',
+    )
+    expect(rows).toHaveLength(zones.length)
+    expect(rows.length).toBeGreaterThan(8)
+    rows.forEach((row, index) => {
+      const { brake, apex, throttle } = corners[index]
+      expect(cellsOf(row).slice(0, 3)).toEqual([
+        `${brake!.distanceM.toLocaleString('en', { maximumFractionDigits: 0 })} m`,
+        `${(apex.speedMps * 3.6).toFixed(0)} km/h`,
+        `${throttle!.distanceM.toLocaleString('en', { maximumFractionDigits: 0 })} m`,
+      ])
+    })
+  })
+
+  it('selects the corner of the row that is clicked, and marks the one being driven', () => {
+    const { onSelect, update } = renderPanel()
+    const button = screen.getByRole('button', { name: 'Show corner 4 on the map' })
+    fireEvent.click(button)
+    expect(onSelect).toHaveBeenCalledWith(corners[3].startIndex)
+
+    // From anywhere inside the corner, not only from its first metre: the row
+    // follows the chart and the replay as well as the click.
+    update({ selectedSample: corners[3].apex.sampleIndex })
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    expect(button.closest('tr')).toHaveClass('active')
+    expect(screen.getByRole('button', { name: 'Show corner 3 on the map' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('says so when a corner needs no brakes, and when a lap needs none at all', () => {
+    const lift: LapCorner = { ...corners[0], brake: null, throttle: null }
+    const { update } = renderPanel({ corners: [lift] })
+    expect(cellsOf(screen.getAllByRole('row')[1]).slice(0, 3)).toEqual([
+      'lift off',
+      `${(lift.apex.speedMps * 3.6).toFixed(0)} km/h`,
+      '–',
+    ])
+    update({ corners: [] })
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByText(/takes the whole lap flat out/i)).toBeInTheDocument()
+  })
+})
+
+describe('copying the table', () => {
+  it('copies every braking zone, rounded as the table rounds it', async () => {
+    const written = stubClipboard(() => Promise.resolve())
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await screen.findByText('Braking points copied.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+
+    const text = written.mock.calls[0][0]
+    const rows = screen.getAllByRole('row').slice(1).map(cellsOf)
+    expect(rows.length).toBe(corners.length)
+    rows.forEach(([brake, slowest, throttle], index) => {
+      expect(text).toContain(`${index + 1}. brake at ${brake}, slowest ${slowest}, throttle at ${throttle}\n`)
+    })
+    expect(text).toContain('Adria Karting Raceway\n')
+    expect(text).toContain(
+      `Estimated lap ${document.querySelector('.lap-figure strong')!.textContent} (smooth baseline)`,
+    )
+    expect(text).toContain('13 hp, 190 kg with driver, grip 1.05')
+    // What the reader has to know, and the credit the geometry's licence asks for.
+    expect(text).toMatch(/not checked against real laps/)
+    expect(text).toMatch(/OpenStreetMap contributors/)
+  })
+
+  it.each([
+    ['refuses', () => stubClipboard(() => Promise.reject(new Error('NotAllowedError')))],
+    ['has no clipboard', () => vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })],
+  ])('says nothing was copied when the browser %s, and offers the text', async (_name, arrange) => {
+    // A driver who thinks they copied their braking points and did not is worse
+    // off than one who sees an error.
+    arrange()
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+
+    expect(await screen.findByText(/nothing was copied/i)).toBeVisible()
+    expect(screen.queryByText('Copied')).toBeNull()
+    const text = screen.getByRole('textbox', { name: 'Braking points as text' }) as HTMLTextAreaElement
+    expect(text.value).toContain('1. brake at')
+    expect(text).toHaveFocus()
+    expect(text.selectionEnd - text.selectionStart).toBe(text.value.length)
+  })
+
+  it('takes back what it said once the lap changes', async () => {
+    stubClipboard(() => Promise.reject(new Error('NotAllowedError')))
+    const { update } = renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await screen.findByText(/nothing was copied/i)).toBeInTheDocument()
+    update({ kart: { ...DEFAULT_KART, powerHp: 30 } })
+    expect(screen.queryByText(/nothing was copied/i)).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+})
+
+describe('printing the table', () => {
+  it('opens the print dialog, and keeps the credit and the caution on the sheet', () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    const { container } = renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }))
+    expect(print).toHaveBeenCalledOnce()
+    const note = container.querySelector('.print-note')
+    expect(note).toHaveTextContent(/the simulation is an estimate/i)
+    expect(note).toHaveTextContent(/OpenStreetMap contributors/)
+  })
+})
+
+describe('what the lap time is worth', () => {
+  it('names the line beside the time, in both languages', () => {
+    const { unmount } = renderPanel()
+    expect(screen.getByText('smooth baseline').closest('.lap-figure')).toContainElement(
+      screen.getByText('1:15.40'),
+    )
+    unmount()
+    localStorage.setItem('okl.locale', 'pt-BR')
+    renderPanel()
+    expect(screen.getByText('linha-base suave').closest('.lap-figure')).toContainElement(
+      screen.getByText('1:15.40'),
+    )
+  })
+
+  it('calls a lap for earlier inputs the previous one, and lets nobody take it away', () => {
+    renderPanel({ current: false })
+    expect(screen.getByRole('heading', { name: 'Previous lap' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled()
+  })
+
+  it('shows in the open that the coarser solver answered, or that the margin was not kept', () => {
+    const warned: SimulationResult = {
+      ...result,
+      warnings: [
+        { key: 'project.warningSolverFallback' },
+        { key: 'project.warningEdgeGap', params: { gap: 4, margin: 15 } },
+        { key: 'project.warningMvpEstimate' },
+      ],
+    }
+    const { container } = renderPanel({ result: warned })
+    const open = container.querySelector('.urgent-notes')!
+    expect(open).toHaveTextContent(/estimated with the coarser anchor model/i)
+    expect(open).toHaveTextContent(/within 4 cm of the edge. Your margin asks for 15 cm/i)
+    // The standing assumptions stay behind the summary; warning about them on
+    // every lap is how the two above would stop being read.
+    expect(open).not.toHaveTextContent(/simplified model/i)
+    expect(container.querySelector('.assumptions')).toHaveTextContent(/simplified model/i)
+  })
+
+  it('has no warning to show on a shipped circuit', () => {
+    const { container } = renderPanel()
+    expect(container.querySelector('.urgent-notes')).toBeNull()
+    expect(container.querySelector('.assumptions')).toHaveTextContent(
+      /side of the kart is 17 cm from the edge/i,
+    )
+  })
+
+  it('says there is no lap when there is none', () => {
+    renderPanel({ result: null, corners: [] })
+    expect(screen.getByRole('heading', { name: 'No lap yet' })).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+})

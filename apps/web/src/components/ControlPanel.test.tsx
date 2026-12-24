@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_KART, KART_PRESETS, PRESETS, REAL_TRACK_KEYS, toKartInput } from '../domain/presets'
-import type { KartInput, Point, SimulationSettings, TrackInput, ValidationIssue } from '../domain/types'
+import type { KartInput, Point, TrackInput, ValidationIssue } from '../domain/types'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useI18n } from '../i18n/context'
 import { LocalisedError } from '../domain/localisedError'
@@ -30,14 +30,13 @@ function renderPanel(
     track?: TrackInput
     issues?: ValidationIssue[]
     kart?: KartInput
-    settings?: SimulationSettings
     trackPresetKey?: string
   } = {},
 ) {
   const spies = {
     onTrack: vi.fn(),
     onKart: vi.fn(),
-    onSettings: vi.fn(),
+    onSafetyMargin: vi.fn(),
     onPreset: vi.fn(),
     onPointChange: vi.fn(),
     onPointRemove: vi.fn(),
@@ -51,7 +50,7 @@ function renderPanel(
       <ControlPanel
         track={overrides.track ?? PRESETS.oval}
         kart={overrides.kart ?? DEFAULT_KART}
-        settings={overrides.settings ?? { safetyMarginM: 0.5, sampleCount: 200 }}
+        safetyMarginM={0.5}
         issues={overrides.issues ?? []}
         trackPresetKey={overrides.trackPresetKey ?? 'technical'}
         {...spies}
@@ -63,12 +62,12 @@ function renderPanel(
 
 /** Opening the editor is the first step of every test that uses it. */
 async function openPointEditor(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByText(/edit point by coordinates/i))
+  await user.click(screen.getByText(/name and coordinates/i))
 }
 
-/** The grip, braking, margin and sample fields live behind this. */
+/** The grip, braking and margin fields live behind this. */
 async function openAdvancedSettings(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByText(/advanced settings/i))
+  await user.click(screen.getByText(/grip, brakes and margin/i))
 }
 
 describe('ControlPanel accessibility', () => {
@@ -122,11 +121,11 @@ describe('ControlPanel accessibility', () => {
         <ControlPanel
           track={{ ...PRESETS.oval, background: BACKGROUND }}
           kart={DEFAULT_KART}
-          settings={{ safetyMarginM: 0.5, sampleCount: 200 }}
+          safetyMarginM={0.5}
           issues={[]}
           onTrack={vi.fn()}
           onKart={vi.fn()}
-          onSettings={vi.fn()}
+          onSafetyMargin={vi.fn()}
           onPreset={vi.fn()}
           onPointChange={vi.fn()}
           onPointRemove={vi.fn()}
@@ -165,11 +164,11 @@ describe('ControlPanel accessibility', () => {
           <ControlPanel
             track={{ ...PRESETS.oval, background: BACKGROUND }}
             kart={DEFAULT_KART}
-            settings={{ safetyMarginM: 0.5, sampleCount: 200 }}
+            safetyMarginM={0.5}
             issues={[]}
             onTrack={vi.fn()}
             onKart={vi.fn()}
-            onSettings={vi.fn()}
+            onSafetyMargin={vi.fn()}
             onPreset={vi.fn()}
             onPointChange={vi.fn()}
             onPointRemove={vi.fn()}
@@ -362,12 +361,12 @@ function TrackOwner({
       <ControlPanel
         track={track}
         kart={DEFAULT_KART}
-        settings={{ safetyMarginM: 0.5, sampleCount: 200 }}
+        safetyMarginM={0.5}
         issues={[]}
         trackPresetKey=""
         onTrack={vi.fn()}
         onKart={vi.fn()}
-        onSettings={vi.fn()}
+        onSafetyMargin={vi.fn()}
         onPreset={vi.fn()}
         onPointChange={vi.fn()}
         onImageFile={vi.fn()}
@@ -448,8 +447,8 @@ describe('the kart fields', () => {
   it.each([
     ['power', /power/i, '18', { powerHp: 18 }],
     ['top speed', /top speed/i, '95', { topSpeedKph: 95 }],
-    ['kart mass', /kart/i, '140', { kartMassKg: 140 }],
-    ['driver mass', /driver/i, '68', { driverMassKg: 68 }],
+    ['kart mass', /kart weight/i, '140', { kartMassKg: 140 }],
+    ['driver mass', /driver weight/i, '68', { driverMassKg: 68 }],
   ] as [string, RegExp, string, Partial<KartInput>][])(
     'sends the %s field out as a number, not as typed text',
     async (_name, label, typed, patch) => {
@@ -519,29 +518,30 @@ describe('the kart fields', () => {
 })
 
 describe('the simulation settings', () => {
-  it.each([
-    ['sample count', /samples/i, '320', { sampleCount: 320 }],
-    ['safety margin', /margin/i, '1.5', { safetyMarginM: 1.5 }],
-  ] as [string, RegExp, string, Partial<SimulationSettings>][])(
-    'routes the %s to onSettings rather than to the kart',
-    async (_name, label, typed, patch) => {
-      // Margin and samples sit in the same grid as grip and braking but belong
-      // to a different object; wiring one of them to `onKart` would drop it.
-      const user = userEvent.setup()
-      const { onSettings, onKart } = renderPanel()
-      await openAdvancedSettings(user)
-      const field = screen.getByLabelText(label)
-      await user.clear(field)
-      await user.type(field, typed)
-      expect(onSettings).toHaveBeenLastCalledWith(patch)
-      expect(onKart).not.toHaveBeenCalled()
-    },
-  )
+  it('routes the safety margin to its own handler rather than to the kart', async () => {
+    // The margin sits in the same grid as grip and braking but is not a
+    // property of the kart; wired to `onKart` it would be dropped.
+    const user = userEvent.setup()
+    const { onSafetyMargin, onKart } = renderPanel()
+    await openAdvancedSettings(user)
+    const field = screen.getByLabelText(/margin/i)
+    await user.clear(field)
+    await user.type(field, '1.5')
+    expect(onSafetyMargin).toHaveBeenLastCalledWith(1.5)
+    expect(onKart).not.toHaveBeenCalled()
+  })
+
+  it('does not ask how many samples to solve with', () => {
+    // Moving that field moved the lap time by seconds, and nothing on screen
+    // said that the kart had not become any faster.
+    renderPanel()
+    expect(screen.queryByLabelText(/samples/i)).toBeNull()
+  })
 })
 
 describe('the file imports', () => {
   it.each([
-    ['track image', /track image/i, /import track image/i],
+    ['track image', /photo or map/i, /import track image/i],
     ['GPS trace', /gps/i, /import gps track/i],
   ] as [string, RegExp, RegExp][])(
     'opens the hidden %s picker from the visible button',
@@ -592,7 +592,7 @@ describe('the background image status', () => {
   it('reports the size of the image and that it has no scale yet', () => {
     renderPanel({ track: { ...PRESETS.oval, background: BACKGROUND } })
     expect(screen.getByText(/image 1200×800 px/i)).toBeInTheDocument()
-    expect(screen.getByText(/no scale/i)).toBeInTheDocument()
+    expect(screen.getByText(/· no scale \(use the Calibrate tool/i)).toBeInTheDocument()
   })
 
   it('warns beside the point count that an image without a scale must be calibrated', () => {
@@ -600,8 +600,8 @@ describe('the background image status', () => {
     // message. The warning in the track summary was only ever asserted absent,
     // so a panel that never showed it passed both.
     renderPanel({ track: { ...PRESETS.oval, background: BACKGROUND } })
-    expect(screen.getByText(/calibrate before simulating/i)).toBeInTheDocument()
-    expect(screen.queryByText(/coordinates in meters/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/the image has no scale yet/i)).toBeInTheDocument()
+    expect(screen.queryByText(/coordinates in metres/i)).not.toBeInTheDocument()
   })
 
   it('reports the scale once one has been set, in place of the warning', () => {
@@ -609,8 +609,8 @@ describe('the background image status', () => {
       track: { ...PRESETS.oval, background: { ...BACKGROUND, scaleMPerPx: 0.125 } },
     })
     expect(screen.getByText(/scale 0\.125 m\/px/i)).toBeInTheDocument()
-    expect(screen.queryByText(/calibrate before simulating/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/coordinates in meters/i)).toBeInTheDocument()
+    expect(screen.queryByText(/the image has no scale yet/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/coordinates in metres/i)).toBeInTheDocument()
   })
 
   it('removes the image on request', async () => {
@@ -628,7 +628,7 @@ describe('the pickers apply what they name', () => {
     const user = userEvent.setup()
     const { onPreset } = renderPanel()
 
-    await user.selectOptions(screen.getByLabelText(/start from an example/i), 'hairpin')
+    await user.selectOptions(screen.getByLabelText('Circuit'), 'hairpin')
 
     expect(onPreset).toHaveBeenCalledWith('hairpin')
   })
@@ -640,7 +640,7 @@ describe('the pickers apply what they name', () => {
     const user = userEvent.setup()
     const { onKart } = renderPanel()
 
-    await user.selectOptions(screen.getByLabelText(/category/i), 'shifter')
+    await user.selectOptions(screen.getByLabelText('Class'), 'shifter')
 
     expect(onKart).toHaveBeenCalledWith(toKartInput(KART_PRESETS.shifter))
   })
@@ -651,7 +651,7 @@ describe('the pickers apply what they name', () => {
     const user = userEvent.setup()
     const { onKart } = renderPanel({ kart: toKartInput(KART_PRESETS.senior) })
 
-    await user.selectOptions(screen.getByLabelText(/category/i), '')
+    await user.selectOptions(screen.getByLabelText('Class'), '')
 
     expect(onKart).not.toHaveBeenCalled()
   })
@@ -710,12 +710,12 @@ describe('notes that were written elsewhere', () => {
           <ControlPanel
             track={PRESETS.oval}
             kart={DEFAULT_KART}
-            settings={{ safetyMarginM: 0.5, sampleCount: 200 }}
+            safetyMarginM={0.5}
             issues={[{ level: 'error', note: { key: 'validation.backgroundUncalibrated' } }]}
             trackPresetKey="oval"
             onTrack={vi.fn()}
             onKart={vi.fn()}
-            onSettings={vi.fn()}
+            onSafetyMargin={vi.fn()}
             onPreset={vi.fn()}
             onPointChange={vi.fn()}
             onPointRemove={vi.fn()}
@@ -734,13 +734,13 @@ describe('notes that were written elsewhere', () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByText(/doesn't have a scale yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/has no scale yet. Set it/i)).toBeInTheDocument()
     expect(screen.queryByText(/validation\./)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'switch' }))
 
     expect(screen.getByText(/ainda não tem escala/i)).toBeInTheDocument()
-    expect(screen.queryByText(/doesn't have a scale yet/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/has no scale yet. Set it/i)).not.toBeInTheDocument()
   })
 
   it('shows a calibration failure that named no key in its own words', async () => {
@@ -753,12 +753,12 @@ describe('notes that were written elsewhere', () => {
         <ControlPanel
           track={{ ...PRESETS.oval, background: BACKGROUND }}
           kart={DEFAULT_KART}
-          settings={{ safetyMarginM: 0.5, sampleCount: 200 }}
+          safetyMarginM={0.5}
           issues={[]}
           trackPresetKey="technical"
           onTrack={vi.fn()}
           onKart={vi.fn()}
-          onSettings={vi.fn()}
+          onSafetyMargin={vi.fn()}
           onPreset={vi.fn()}
           onPointChange={vi.fn()}
           onPointRemove={vi.fn()}

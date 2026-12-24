@@ -85,12 +85,10 @@ export const project = defineMessages({
     en: "Total mass doesn't match the sum of kart and driver mass.",
     'pt-BR': 'A massa total não corresponde à soma do kart e do piloto.',
   },
-  'project.eventBrake': { en: 'Brake at {distance} m', 'pt-BR': 'Frear em {distance} m' },
-  'project.eventApex': { en: 'Apex · {speed} km/h', 'pt-BR': 'Ápice · {speed} km/h' },
-  'project.eventThrottle': { en: 'Throttle at {distance} m', 'pt-BR': 'Acelerar em {distance} m' },
   'project.warningMvpEstimate': {
-    en: 'MVP physics-engine estimate; validate the reference lines gradually on track.',
-    'pt-BR': 'Estimativa do motor físico MVP; valide as referências gradualmente na pista.',
+    en: 'An estimate from a simplified model: a flat, dry track and a kart treated as one point. Check each braking point gradually on track.',
+    'pt-BR':
+      'Uma estimativa de um modelo simplificado: pista plana e seca e o kart tratado como um ponto. Confira cada ponto de frenagem aos poucos na pista.',
   },
   'project.warningNarrowTrack': {
     en: "Narrow track: there's little margin available to adjust the racing line.",
@@ -102,8 +100,18 @@ export const project = defineMessages({
       'O motor de curvatura mínima não conseguiu resolver esta pista, então a volta foi estimada com o modelo de âncoras, mais grosseiro. Espere alguns por cento de diferença.',
   },
   'project.warningNotConverged': {
-    en: "The racing line didn't reach the convergence criterion; the line returned is feasible, but isn't reported as converged.",
+    en: 'The line solver stopped at its iteration limit before it converged. The line stays on the track, but it is not the smoothest one there is.',
     'pt-BR':
-      'A trajetória não atingiu o critério de convergência; a linha retornada é factível, mas não é reportada como convergida.',
+      'O solver da linha parou no limite de iterações, antes de convergir. A linha fica dentro da pista, mas não é a mais suave que existe.',
+  },
+  'project.warningEdgeGap': {
+    en: 'The line comes within {gap} cm of the edge. Your margin asks for {margin} cm, and the solver could not keep it here.',
+    'pt-BR':
+      'A linha chega a {gap} cm da borda. Sua margem pede {margin} cm, e o solver não conseguiu mantê-la aqui.',
+  },
+  'project.warningOverEdge': {
+    en: 'The kart would hang {overlap} cm over the edge on this line. Widen the track or lower the margin.',
+    'pt-BR':
+      'Nesta linha o kart passaria {overlap} cm para fora da borda. Aumente a largura da pista ou reduza a margem.',
   },
 })
