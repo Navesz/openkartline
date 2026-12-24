@@ -309,6 +309,7 @@ main {
 }
 .circuit {
   grid-column: 1;
+  grid-row: 1;
   padding-bottom: 0;
 }
 .control-panel {
@@ -460,10 +461,15 @@ input[type='number']::-webkit-outer-spin-button {
   gap: 0.35rem;
   margin-bottom: 0.85rem;
 }
+/* Side by side while both names fit, and one under the other when they do not. */
 .import-tools-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.import-tools-row button {
+  flex: 1 1 40%;
+  padding: 0 0.45rem;
 }
 .background-status {
   margin: 0.2rem 0 0;
@@ -1347,8 +1353,10 @@ footer a {
   .visual-workspace {
     border-right: 0;
   }
+  /* Under both columns, which take the two rows above. */
   .results-panel {
     grid-column: 1 / -1;
+    grid-row: 3;
     display: grid;
     grid-template-columns: 1fr 1.2fr;
     gap: 0 2rem;

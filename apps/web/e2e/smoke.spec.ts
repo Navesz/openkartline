@@ -146,6 +146,42 @@ test('keeps the corner numbers and the name of the track clear of the tools on a
   }
 })
 
+test('no part of the page lies over another, at any width', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.locator('.braking-table')).toBeVisible()
+  for (const width of [1920, 1440, 1181, 1180, 1024, 821, 820, 600, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    // Turning into a phone goes through React, a frame after the stylesheet.
+    await expect(page.locator('.project-actions')).toHaveCount(width > 820 ? 1 : 0)
+    const found = await page.evaluate(() => {
+      const parts = ['.circuit', '.control-panel', '.track-stage', '.chart-card', '.results-panel'].map(
+        (selector) => ({ selector, box: document.querySelector(selector)!.getBoundingClientRect() }),
+      )
+      const over = parts.flatMap((a, index) =>
+        parts
+          .slice(index + 1)
+          .filter(
+            ({ box }) =>
+              // Neighbours share an edge, and an edge may fall between two pixels.
+              a.box.left < box.right - 1 &&
+              box.left < a.box.right - 1 &&
+              a.box.top < box.bottom - 1 &&
+              box.top < a.box.bottom - 1,
+          )
+          .map((b) => `${a.selector} x ${b.selector}`),
+      )
+      const topOf = (selector: string) => parts.find((part) => part.selector === selector)!.box.top
+      return {
+        over,
+        empty: parts.filter(({ box }) => box.width < 100 || box.height < 40).map(({ selector }) => selector),
+        circuitFirst: topOf('.circuit') < topOf('.control-panel'),
+        sticksOut: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+    expect(found, `at ${width} px`).toEqual({ over: [], empty: [], circuitFirst: true, sticksOut: 0 })
+  }
+})
+
 test('a click on a row lights the same corner on the map and in the chart', async ({ page }) => {
   await page.goto('./')
   await page.locator('.braking-table tbody tr').nth(2).click()
