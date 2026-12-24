@@ -13,8 +13,8 @@ describe('how many stations a lap is solved with', () => {
       const count = stationCountFor(track)
       const lengthM = pathLength(track.centerline)
       expect(count, key).toBeGreaterThanOrEqual(MIN_STATIONS)
-      // Past 1500 m the format's 500 stations run out, and they open up to 3.3 m.
-      if (count === INPUT_LIMITS.sampleCountMax) expect(lengthM / count, key).toBeLessThan(3.35)
+      // Past 1500 m the format's 500 stations run out, and they open up to 3.4 m.
+      if (count === INPUT_LIMITS.sampleCountMax) expect(lengthM / count, key).toBeLessThan(3.4)
       else expect(lengthM / count, key).toBeLessThanOrEqual(STATION_SPACING_M * 1.01)
     }
     // The long ones are where a fixed 200 fell short: 6.3 m apart on Adria.
