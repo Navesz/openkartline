@@ -19,7 +19,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 const openEditor = async (page: Page) => {
   await page.route('**/api/**', (route) => route.abort())
   await page.goto('./')
-  await page.getByLabel('Circuit', { exact: true }).selectOption('technical')
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('technical')
   const surface = page.getByRole('img', { name: /Aurora Circuit layout/ })
   await expect(surface).toBeVisible()
   await page.getByRole('button', { name: 'Edit track' }).click()

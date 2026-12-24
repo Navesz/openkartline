@@ -31,7 +31,7 @@ try {
   await capture(900)
 
   // Another circuit: the map, the table and the lap time change at once.
-  await page.getByLabel('Circuit', { exact: true }).selectOption('adria')
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('adria')
   await page.getByRole('heading', { name: 'Adria Karting Raceway' }).waitFor()
   await capture(700)
   await page.getByRole('button', { name: 'Show corner 2 on the map' }).click()

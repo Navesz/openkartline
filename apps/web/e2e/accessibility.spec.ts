@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
 
 async function solveHairpin(page: Page) {
   await page.goto('./')
-  await page.getByLabel('Circuit', { exact: true }).selectOption('hairpin')
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('hairpin')
   await expect(page.getByRole('heading', { name: 'Hairpin Complex' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Estimated lap' })).toBeVisible()
 }

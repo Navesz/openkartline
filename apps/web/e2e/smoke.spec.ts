@@ -56,7 +56,7 @@ test("every circuit shows its own solved lap within a second, and never the last
     changedAt: number
   }
 
-  const picker = page.getByLabel('Circuit', { exact: true })
+  const picker = page.getByRole('combobox', { name: 'Circuit' })
   for (const key of ['adria', 'casteloBranco', 'baltar', 'technical', 'oval', 'hairpin', 'voltaRedonda']) {
     const before = await page.evaluate(() => (window as unknown as Watched).seen.length)
     await picker.selectOption(key)
@@ -120,8 +120,8 @@ test('a click on a row lights the same corner on the map and in the chart', asyn
 test('prints the map and the whole table on one A4 page', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can print to a file')
   await page.goto('./')
-  await page.getByLabel('Circuit', { exact: true }).selectOption('casteloBranco')
-  await page.getByLabel('Class', { exact: true }).selectOption('senior')
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('casteloBranco')
+  await page.getByRole('combobox', { name: 'Class' }).selectOption('senior')
   // The longest table of the shipped circuits and the two karts in the fixtures.
   await expect.poll(() => page.locator('.braking-table tbody tr').count()).toBeGreaterThan(12)
 
