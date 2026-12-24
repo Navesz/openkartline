@@ -774,11 +774,10 @@ const DEMO_CORNERS = lapCorners(DEMO.samples)
 /** The sample every panel is on, as the chart's readout states it. */
 const readout = (container: HTMLElement) => container.querySelector('.hover-readout')?.textContent ?? ''
 
-/** What that readout says at a sample of the opening lap. Speed and distance together name one. */
-const readoutAt = (index: number) => {
-  const { speedMps, distanceM } = DEMO.samples[index]
-  return `${(speedMps * 3.6).toFixed(0)} km/h${distanceM.toFixed(0)} m after the start`
-}
+/** What that readout says at an instant. Speed and distance together name one. */
+const readoutOf = ({ speedMps, distanceM }: { speedMps: number; distanceM: number }) =>
+  `${(speedMps * 3.6).toFixed(0)} km/h${distanceM.toFixed(0)} m after the start`
+const readoutAt = (index: number) => readoutOf(DEMO.samples[index])
 
 /** The simulated clock, as `elapsed / lap s`. */
 const playbackClock = (container: HTMLElement) =>
@@ -981,13 +980,18 @@ describe('playing the lap back', () => {
     await runFrames(4)
 
     const scrubbed = 10
-    const landing = frameAtElapsed(DEMO, scrubbed)!.index
+    // The instant itself, which falls between two samples.
+    const landing = frameAtElapsed(DEMO, scrubbed)!
     fireEvent.change(screen.getByLabelText('Position in the lap'), {
       target: { value: String(scrubbed) },
     })
 
     expect(playbackClock(container)).toMatch(/^10\.00 \//)
-    expect(readout(container)).toBe(readoutAt(landing))
+    expect(readout(container)).toBe(readoutOf(landing))
+    // The bar above the chart reads the same kart, so it gives the same figures.
+    expect(container.querySelector('.playback-speed')).toHaveTextContent(
+      `${(landing.speedMps * 3.6).toFixed(0)} km/h${landing.distanceM.toFixed(0)} m`,
+    )
 
     // Back to start rewinds without pausing.
     await user.click(screen.getByRole('button', { name: 'Back to start' }))
@@ -1012,14 +1016,14 @@ describe('playing the lap back', () => {
     await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
     await runFrames(8)
 
-    const driving = frameAtElapsed(DEMO, 8 * perFrameS(1))!.index
-    expect(driving).not.toBe(picked)
-    expect(readout(container)).toBe(readoutAt(driving))
+    const driving = frameAtElapsed(DEMO, 8 * perFrameS(1))!
+    expect(driving.index).not.toBe(picked)
+    expect(readout(container)).toBe(readoutOf(driving))
 
     // The chart hands its hover straight to the selection when the lap is
     // still; while it plays that would fight the kart for the same state.
     fireEvent.pointerMove(chartWithBox(), { clientX: 377, clientY: 40 })
-    expect(readout(container)).toBe(readoutAt(driving))
+    expect(readout(container)).toBe(readoutOf(driving))
 
     await user.click(screen.getByRole('button', { name: 'Watch the lap' }))
     expect(readout(container)).toBe(readoutAt(picked))

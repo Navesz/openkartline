@@ -152,6 +152,8 @@ export default function App() {
   // While the lap is playing back, the charts and the results panel follow the
   // kart instead of the pointer, so every panel reads the same instant.
   const safeSelectedSample = playbackFrame ? playbackFrame.index : clampSelectedSample(selectedSample, result)
+  const cursor =
+    playbackFrame ?? (result && safeSelectedSample !== null ? result.samples[safeSelectedSample] : null)
   const selectSample = (index: number | null) => setSelectedSample(clampSelectedSample(index, result))
 
   // One clock drives the whole replay. `rate` scales wall-clock advance only:
@@ -625,6 +627,7 @@ export default function App() {
                 result={result}
                 corners={corners}
                 selectedSample={safeSelectedSample}
+                cursor={cursor}
                 onSelectedSample={(index) => (playbackEnabled ? undefined : selectSample(index))}
               />
             )}

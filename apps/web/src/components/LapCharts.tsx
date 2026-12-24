@@ -8,6 +8,12 @@ interface LapChartsProps {
   result: SimulationResult
   corners: LapCorner[]
   selectedSample: number | null
+  /**
+   * The instant to mark and read out: the selected sample, or the kart itself
+   * during the replay, which is between two samples most of the time. Read off
+   * the nearest one, the chart gave a speed the bar above it did not.
+   */
+  cursor: { distanceM: number; speedMps: number } | null
   onSelectedSample: (index: number | null) => void
 }
 
@@ -20,6 +26,8 @@ const BOTTOM = 22
 /** The two pedal lanes under the speed trace. */
 const LANE = 14
 const LANE_GAP = 6
+/** Between the speed trace and the lanes, so its lowest figure clears the first lane's name. */
+const LANES_OFFSET = 14
 const DISTANCE_STEPS_M = [20, 50, 100, 200, 500, 1000, 2000]
 
 /** Where the sample nearest to a distance is; the lap is closed, so the end is also the start. */
@@ -32,7 +40,7 @@ function sampleAt(samples: LapSample[], distanceM: number): number {
   return nearest
 }
 
-export function LapCharts({ result, corners, selectedSample, onSelectedSample }: LapChartsProps) {
+export function LapCharts({ result, corners, selectedSample, cursor, onSelectedSample }: LapChartsProps) {
   const { t, n } = useI18n()
   // Drawn one unit to the pixel, so the text is the size the stylesheet says
   // at any width.
@@ -41,10 +49,10 @@ export function LapCharts({ result, corners, selectedSample, onSelectedSample }:
   const { samples, trackLengthM } = result
 
   const plotWidth = Math.max(1, width - LEFT - RIGHT)
-  const lanes = 2 * LANE + 2 * LANE_GAP
+  const lanes = LANES_OFFSET + 2 * LANE + LANE_GAP
   const speedHeight = Math.max(20, height - TOP - BOTTOM - lanes)
   const speedBottom = TOP + speedHeight
-  const throttleTop = speedBottom + LANE_GAP
+  const throttleTop = speedBottom + LANES_OFFSET
   const brakeTop = throttleTop + LANE + LANE_GAP
   const plotBottom = brakeTop + LANE
 
@@ -77,17 +85,16 @@ export function LapCharts({ result, corners, selectedSample, onSelectedSample }:
     DISTANCE_STEPS_M.find((candidate) => (candidate / trackLengthM) * plotWidth >= 64) ??
     DISTANCE_STEPS_M.at(-1)!
   const ticks = Array.from({ length: Math.floor(trackLengthM / step) + 1 }, (_, index) => index * step)
-  const selected = selectedSample === null ? null : samples[selectedSample]
   const activeCorner = cornerAt(corners, selectedSample, samples.length)
 
   return (
     <section className="chart-card" aria-label={t('results.telemetryAria')}>
       <div className="chart-heading">
         <h2>{t('results.speedAndInputs')}</h2>
-        {selected ? (
+        {cursor ? (
           <p className="hover-readout">
-            <strong>{n(selected.speedMps * 3.6)} km/h</strong>
-            <span>{t('results.distanceAfterStart', { distance: n(selected.distanceM) })}</span>
+            <strong>{n(cursor.speedMps * 3.6)} km/h</strong>
+            <span>{t('results.distanceAfterStart', { distance: n(cursor.distanceM) })}</span>
           </p>
         ) : (
           <p className="chart-help">{t('results.legendHelp')}</p>
@@ -171,10 +178,10 @@ export function LapCharts({ result, corners, selectedSample, onSelectedSample }:
           {t('results.legendBrake')}
         </text>
         <path d={lane(brakeTop, 'brake')} className="brake-line" />
-        {selected && (
+        {cursor && (
           <g className="chart-cursor">
-            <line x1={x(selected.distanceM)} y1={TOP} x2={x(selected.distanceM)} y2={plotBottom} />
-            <circle cx={x(selected.distanceM)} cy={speedY(selected.speedMps * 3.6)} r="4.5" />
+            <line x1={x(cursor.distanceM)} y1={TOP} x2={x(cursor.distanceM)} y2={plotBottom} />
+            <circle cx={x(cursor.distanceM)} cy={speedY(cursor.speedMps * 3.6)} r="4.5" />
           </g>
         )}
       </svg>
