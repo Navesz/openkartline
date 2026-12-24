@@ -4,7 +4,12 @@
 
 **[Open the app](https://navesz.github.io/openkartline/)** · [Leia em português](README.pt-BR.md)
 
-[![The app replaying a lap at Genk, Lonato and Le Mans: the kart moves along the racing line while the braking table and the speed chart follow it](docs/assets/openkartline-demo.gif)](https://navesz.github.io/openkartline/)
+<a href="https://navesz.github.io/openkartline/">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/assets/openkartline-demo-phone.gif">
+    <img src="docs/assets/openkartline-demo.gif" alt="The app replaying a lap at Genk, Lonato and Le Mans: the kart moves along the racing line while the braking table and the speed chart follow it">
+  </picture>
+</a>
 
 [![CI](https://github.com/Navesz/openkartline/actions/workflows/ci.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml)
@@ -16,7 +21,7 @@
 
 - **Tells you where to brake.** One row for each corner: where to brake, the slowest speed, and where to get back on the throttle. The same corners are numbered on the map and in the speed chart, and you can watch the lap play back.
 - **Knows real tracks, and takes yours.** 28 real circuits are in the list. For any other, import a GPS session and it finds the laps, trace a photo, or draw it.
-- **Goes to the track with you.** It works on a phone. Send a lap as a link that opens the same track, kart and lap time, or print the map and the table on one page.
+- **Goes to the track with you.** It [works on a phone](docs/assets/openkartline-demo-phone.gif). Send a lap as a link that opens the same track, kart and lap time, or print the map and the table on one page.
 
 ## Your track may be here
 

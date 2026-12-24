@@ -44,9 +44,9 @@ export const app = defineMessages({
   // Not a faster lap: the line below is a smooth one, and the panel says so.
   'app.introTitle': { en: 'Know where to brake.', 'pt-BR': 'Saiba onde frear.' },
   'app.introSubtitle': {
-    en: 'Pick a track and a kart. Every corner gets a braking point, its slowest speed, and where to get back on the throttle.',
+    en: 'Pick a track and a kart. For every corner: where to brake, how slow to go, and where to get back on the throttle.',
     'pt-BR':
-      'Escolha a pista e o kart. Cada curva ganha um ponto de frenagem, a velocidade mínima e onde voltar a acelerar.',
+      'Escolha a pista e o kart. Para cada curva: onde frear, a velocidade mínima e onde voltar a acelerar.',
   },
   'app.undo': { en: 'Undo (Ctrl+Z)', 'pt-BR': 'Desfazer (Ctrl+Z)' },
   'app.redo': { en: 'Redo (Ctrl+Y)', 'pt-BR': 'Refazer (Ctrl+Y)' },

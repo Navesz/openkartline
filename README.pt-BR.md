@@ -4,7 +4,12 @@
 
 **[Abrir o app](https://navesz.github.io/openkartline/)** · [Read in English](README.md)
 
-[![O app repetindo uma volta em Genk, Lonato e Le Mans: o kart anda pela linha de corrida enquanto a tabela de frenagem e o gráfico de velocidade o acompanham](docs/assets/openkartline-demo.gif)](https://navesz.github.io/openkartline/)
+<a href="https://navesz.github.io/openkartline/">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/assets/openkartline-demo-phone.gif">
+    <img src="docs/assets/openkartline-demo.gif" alt="O app repetindo uma volta em Genk, Lonato e Le Mans: o kart anda pela linha de corrida enquanto a tabela de frenagem e o gráfico de velocidade o acompanham">
+  </picture>
+</a>
 
 [![CI](https://github.com/Navesz/openkartline/actions/workflows/ci.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml)
@@ -18,7 +23,7 @@ O app abre em inglês. Para ver em português, toque em PT no alto da tela.
 
 - **Diz onde frear.** Uma linha para cada curva: onde frear, a velocidade mínima e onde voltar a acelerar. As mesmas curvas aparecem numeradas no mapa e no gráfico de velocidade, e dá para assistir à volta.
 - **Conhece pistas de verdade, e aceita a sua.** São 28 circuitos reais na lista. Para qualquer outro, importe uma sessão de GPS e ele acha as voltas, contorne uma foto ou desenhe.
-- **Vai com você para a pista.** Funciona no celular. Mande uma volta por um link que abre a mesma pista, o mesmo kart e o mesmo tempo, ou imprima o mapa e a tabela em uma página.
+- **Vai com você para a pista.** [Funciona no celular](docs/assets/openkartline-demo-phone.gif). Mande uma volta por um link que abre a mesma pista, o mesmo kart e o mesmo tempo, ou imprima o mapa e a tabela em uma página.
 
 ## Sua pista pode estar aqui
 
