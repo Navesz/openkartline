@@ -347,8 +347,8 @@ test.describe('under real fingers', () => {
   test('two quick taps come closer, and two more show it all', async ({ page }) => {
     await open(page)
     const { box, middle, viewBox } = await mapOf(page)
-    // On the grass. On the line the first tap also opens the corner, and the test
-    // waits for that before its second tap, which a finger does not.
+    // On the grass. A press that begins on a corner's number, its leader or its
+    // braking line is left to become a click, so two of those do not zoom.
     const twice = async () => {
       await page.touchscreen.tap(box.x + box.width - 40, middle.y)
       await page.touchscreen.tap(box.x + box.width - 40, middle.y)

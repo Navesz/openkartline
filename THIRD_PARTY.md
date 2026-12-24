@@ -45,7 +45,7 @@ Do not assume that public availability, a screenshot, satellite imagery access, 
 
 | Asset | Source | License | Obligation |
 |---|---|---|---|
-| `examples/tracks/*.okl.json`, except the one below | OpenStreetMap, 27 ways listed by number in [examples/tracks/README.md](examples/tracks/README.md) | ODbL 1.0 | Attribution and share-alike; not Apache-2.0 |
+| `examples/tracks/*.okl.json`, except the one below | OpenStreetMap, 28 ways listed by number in [examples/tracks/README.md](examples/tracks/README.md) | ODbL 1.0 | Attribution and share-alike; not Apache-2.0 |
 | `examples/tracks/circuito-aurora.okl.json` | Synthetic, project-authored | Apache-2.0 | None beyond the repository license |
 
 The OpenStreetMap-derived circuits are a Derivative Database under ODbL 1.0 and

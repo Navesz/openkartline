@@ -17,7 +17,7 @@ O app abre em inglês. Para ver em português, toque em PT no alto da tela.
 ## O que ele faz
 
 - **Diz onde frear.** Uma linha para cada curva: onde frear, a velocidade mínima e onde voltar a acelerar. As mesmas curvas aparecem numeradas no mapa e no gráfico de velocidade, e dá para assistir à volta.
-- **Conhece pistas de verdade, e aceita a sua.** São 27 circuitos reais na lista. Para qualquer outro, importe uma sessão de GPS e ele acha as voltas, contorne uma foto ou desenhe.
+- **Conhece pistas de verdade, e aceita a sua.** São 28 circuitos reais na lista. Para qualquer outro, importe uma sessão de GPS e ele acha as voltas, contorne uma foto ou desenhe.
 - **Vai com você para a pista.** Funciona no celular. Mande uma volta por um link que abre a mesma pista, o mesmo kart e o mesmo tempo, ou imprima o mapa e a tabela em uma página.
 
 ## Sua pista pode estar aqui
@@ -32,7 +32,7 @@ Cada link abre o circuito, já calculado.
 | Canadá | [Greg Moore (Chilliwack)](https://navesz.github.io/openkartline/#track=greg-moore) |
 | Dinamarca | [Rødby](https://navesz.github.io/openkartline/#track=rodby) |
 | Eslováquia | [Slovak Karting Center](https://navesz.github.io/openkartline/#track=slovak-karting) |
-| Espanha | [Campillos](https://navesz.github.io/openkartline/#track=campillos) · [MotorLand Aragón](https://navesz.github.io/openkartline/#track=motorland-aragon) |
+| Espanha | [Campillos](https://navesz.github.io/openkartline/#track=campillos) · [MotorLand Aragón](https://navesz.github.io/openkartline/#track=motorland-aragon) · [Zuera](https://navesz.github.io/openkartline/#track=zuera) |
 | Estados Unidos | [New Castle](https://navesz.github.io/openkartline/#track=new-castle) · [SpeedSportz (New Caney)](https://navesz.github.io/openkartline/#track=speedsportz) |
 | França | [Aunay-les-Bois (Essay)](https://navesz.github.io/openkartline/#track=aunay-les-bois) · [Jean Brun (Varennes-sur-Allier)](https://navesz.github.io/openkartline/#track=varennes) · [JPR (Ostricourt)](https://navesz.github.io/openkartline/#track=ostricourt) · [Le Mans](https://navesz.github.io/openkartline/#track=le-mans) · [Val d'Argenton](https://navesz.github.io/openkartline/#track=argenton) |
 | Itália | [Adria](https://navesz.github.io/openkartline/#track=adria) · [Napoli (Sarno)](https://navesz.github.io/openkartline/#track=sarno) · [South Garda (Lonato)](https://navesz.github.io/openkartline/#track=lonato) · [Viterbo](https://navesz.github.io/openkartline/#track=viterbo) |

@@ -15,7 +15,7 @@
 ## What it does
 
 - **Tells you where to brake.** One row for each corner: where to brake, the slowest speed, and where to get back on the throttle. The same corners are numbered on the map and in the speed chart, and you can watch the lap play back.
-- **Knows real tracks, and takes yours.** 27 real circuits are in the list. For any other, import a GPS session and it finds the laps, trace a photo, or draw it.
+- **Knows real tracks, and takes yours.** 28 real circuits are in the list. For any other, import a GPS session and it finds the laps, trace a photo, or draw it.
 - **Goes to the track with you.** It works on a phone. Send a lap as a link that opens the same track, kart and lap time, or print the map and the table on one page.
 
 ## Your track may be here
@@ -34,7 +34,7 @@ Each link opens the circuit, already solved.
 | Macau | [Coloane](https://navesz.github.io/openkartline/#track=macau) |
 | Portugal | [Baltar](https://navesz.github.io/openkartline/#track=baltar) · [Castelo Branco](https://navesz.github.io/openkartline/#track=castelo-branco) |
 | Slovakia | [Slovak Karting Center](https://navesz.github.io/openkartline/#track=slovak-karting) |
-| Spain | [Campillos](https://navesz.github.io/openkartline/#track=campillos) · [MotorLand Aragón](https://navesz.github.io/openkartline/#track=motorland-aragon) |
+| Spain | [Campillos](https://navesz.github.io/openkartline/#track=campillos) · [MotorLand Aragón](https://navesz.github.io/openkartline/#track=motorland-aragon) · [Zuera](https://navesz.github.io/openkartline/#track=zuera) |
 | United Kingdom | [Larkhall](https://navesz.github.io/openkartline/#track=larkhall) · [Shenington](https://navesz.github.io/openkartline/#track=shenington) |
 | United States | [New Castle](https://navesz.github.io/openkartline/#track=new-castle) · [SpeedSportz (New Caney)](https://navesz.github.io/openkartline/#track=speedsportz) |
 

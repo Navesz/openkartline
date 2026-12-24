@@ -46,6 +46,7 @@ export const CIRCUITS: Record<string, Circuit> = {
   viterbo: { name: 'Leopard Circuit, Viterbo', country: 'IT' },
   voltaRedonda: { name: 'Kartódromo Internacional de Volta Redonda', country: 'BR' },
   wackersdorf: { name: 'ProKart Raceland, Wackersdorf', country: 'DE' },
+  zuera: { name: 'Circuito Internacional de Zuera', country: 'ES' },
 }
 
 /** `leMans` as it reads in an address and in a file name. */

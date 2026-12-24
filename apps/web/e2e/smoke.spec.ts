@@ -203,7 +203,7 @@ test('prints the map and the whole table on one A4 page', async ({ page, browser
   test.skip(browserName !== 'chromium', 'only Chromium can print to a file')
   await page.goto('./')
   await page.getByRole('combobox', { name: 'Circuit' }).selectOption('campillos')
-  await page.getByRole('combobox', { name: 'Class' }).selectOption('shifter')
+  await page.getByRole('combobox', { name: 'Class' }).selectOption('junior')
   // The longest table there is, over every circuit in the list and every class.
   await expect.poll(() => page.locator('.braking-table tbody tr').count()).toBe(18)
 

@@ -56,8 +56,9 @@ describe('the real circuits', () => {
   )
 
   it.each(circuits)('%s has edges that never cross themselves, which the Python engine refuses', (key) => {
-    // Eleven metres between points was too coarse for the tightest hairpin at
-    // Larkhall: its inside edge looped, and only one of the engines said so.
+    // A point every 11 m or so was too coarse for one hairpin at Larkhall and
+    // one at Campillos: the inside edge looped. Of the two engines only Python
+    // looks for that, and only on the edge as it resamples it.
     const track = PRESETS[key]
     const { left, right } = buildCanonicalTrackGeometry(track, stationCountFor(track))
     for (const edge of [left, right])

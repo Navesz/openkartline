@@ -6,7 +6,7 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 What is here is meant for 0.2.0.
 
-**In short.** The app opens on a real circuit, already solved. There are 27 of them to pick from, each with its own link. Every braking zone on the map has a row in a table that can be copied, sent as a link, or printed on one page. It works on a phone, and a GPS session goes in whole.
+**In short.** The app opens on a real circuit, already solved. There are 28 of them to pick from, each with its own link. Every braking zone on the map has a row in a table that can be copied, sent as a link, or printed on one page. It works on a phone, and a GPS session goes in whole.
 
 **If you used 0.1.0.** Project files open as before. The lap time they show is new: the friction and kart models were corrected, stations are placed by distance, and the kart keeps its margin on the finished line. The "Samples" field and the "Recalculate lap" button are gone, because the app does both by itself.
 
@@ -14,7 +14,7 @@ What is here is meant for 0.2.0.
 
 ### Added
 
-- Twenty-three more real circuits, 27 in all: Genk, Le Mans, Lonato, Sarno, Wackersdorf, Campillos, Macau, Limeira and others, from closed OpenStreetMap ways. Each was held against a published length and a sourced racing direction, and `examples/tracks/README.md` says where both are from. The picker groups them by country in the reader's language, and each has a link of its own, such as `#track=genk`. Their shapes are fetched after the first lap is on screen, so the first download grows by 1 kB.
+- Twenty-four more real circuits, 28 in all: Genk, Le Mans, Lonato, Sarno, Zuera, Wackersdorf, Campillos, Macau, Limeira and others, from closed OpenStreetMap ways. Each was held against a published length and a sourced racing direction, and `examples/tracks/README.md` says where both are from. The picker groups them by country in the reader's language, and each has a link of its own, such as `#track=genk`. Their shapes are fetched after the first lap is on screen, so the first download grows by 1 kB.
 - A layout for phones. The circuit, its map and the lap time are on the first screen, then the braking table, the chart, and the forms closed at the end, in that order for Tab and screen readers too. Two fingers zoom and move the map, one finger scrolls the page over it until it is zoomed, two quick taps come closer, and a tap on a corner reads out where to brake on the map itself. No text is under 12 px and nothing to press is under 44 px.
 - "Copy link", or "Share" on a phone with a share sheet. The link opens the same track, kart, margin and lap time in any browser. The lap is in the part of the address that browsers do not send, and the photo is left out. Listed circuits have short links such as `#track=adria&kart=senior`. A link that was cut short, changed, or made up is refused with a reason. Recorded in ADR 0006.
 - GPS import takes a whole session. It finds the laps, takes the one of middling length as the track, and shows the best lap driven, by the file's own clock, beside the estimate. The track gets the name of the file.
@@ -60,6 +60,7 @@ What is here is meant for 0.2.0.
 
 ### Fixed
 
+- A straight drawn with several points is no longer read as a lap that crosses itself. When a point was exactly in line with an earlier stretch of the same straight, the lap was refused, though nothing was wrong with it. The test is now the one the Python engine uses.
 - Baltar is driven clockwise, as it is raced. Its file took the direction from the order the map was drawn in, so every braking point was for the lap run backwards.
 - The braking table says where its distances count from. On a circuit taken from a map that is where the outline begins, and not the start line painted on the track, which the table used to claim.
 - The numbers on the map keep off the arrow and the word at the start line, and a table of sixteen corners or more still prints on one page.

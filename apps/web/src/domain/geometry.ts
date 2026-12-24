@@ -22,12 +22,40 @@ export function signedArea(points: Point[]): number {
   )
 }
 
-function ccw(a: Point, b: Point, c: Point): boolean {
-  return (c.y - a.y) * (b.x - a.x) > (b.y - a.y) * (c.x - a.x)
-}
+/** Twice the area of a triangle, in m², below which its corners are in one line. */
+const IN_LINE = 1e-9
 
+/** Positive when `p` is to the left of the way from `a` to `b`, negative to the right. */
+const sideOf = (a: Point, b: Point, p: Point) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+
+const inTheBoxOf = (a: Point, b: Point, p: Point) =>
+  p.x >= Math.min(a.x, b.x) - IN_LINE &&
+  p.x <= Math.max(a.x, b.x) + IN_LINE &&
+  p.y >= Math.min(a.y, b.y) - IN_LINE &&
+  p.y <= Math.max(a.y, b.y) + IN_LINE
+
+/**
+ * Whether two segments cross or touch. The same test as the Python engine's.
+ *
+ * Points in one line need a case of their own. Asked only whether an end is to
+ * the left or not, "exactly on the line" counts as "not", and two stretches of
+ * the same straight, one after the other, came out as crossing: a lap with a
+ * straight drawn point by point was refused as one that crosses itself.
+ */
 export function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
-  return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d)
+  const cSide = sideOf(a, b, c)
+  const dSide = sideOf(a, b, d)
+  const aSide = sideOf(c, d, a)
+  const bSide = sideOf(c, d, b)
+  const apart = (one: number, other: number) =>
+    (one > IN_LINE && other < -IN_LINE) || (one < -IN_LINE && other > IN_LINE)
+  if (apart(cSide, dSide) && apart(aSide, bSide)) return true
+  return (
+    (Math.abs(cSide) <= IN_LINE && inTheBoxOf(a, b, c)) ||
+    (Math.abs(dSide) <= IN_LINE && inTheBoxOf(a, b, d)) ||
+    (Math.abs(aSide) <= IN_LINE && inTheBoxOf(c, d, a)) ||
+    (Math.abs(bSide) <= IN_LINE && inTheBoxOf(c, d, b))
+  )
 }
 
 export function validateTrack(points: Point[], widthM: number): ValidationIssue[] {

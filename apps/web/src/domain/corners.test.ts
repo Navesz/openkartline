@@ -66,12 +66,16 @@ describe('the corners of a solved lap', () => {
     for (const { brake, apex, throttle } of corners) {
       // The row has to read as one corner: arrive, slow down, leave.
       expect(brake!.speedMps).toBeGreaterThan(apex.speedMps)
-      // Two braking zones can follow each other with only coasting in between.
       if (!throttle) continue
       expect(throttle.speedMps).toBeGreaterThanOrEqual(apex.speedMps)
       expect(samples[throttle.sampleIndex].mode).toBe('throttle')
     }
-    expect(corners.filter((corner) => !corner.throttle).length).toBeLessThanOrEqual(1)
+    // A corner has no throttle point for one reason: the kart brakes again first.
+    const runs = closedModeRuns(samples.map((sample) => sample.mode)).filter((run) => run.mode !== 'coast')
+    for (const { brake } of corners.filter((corner) => !corner.throttle)) {
+      const at = runs.findIndex((run) => run.start === brake!.sampleIndex)
+      expect(runs[(at + 1) % runs.length].mode).toBe('brake')
+    }
   })
 
   it('lists all the braking zones of Adria, which used to show one', () => {

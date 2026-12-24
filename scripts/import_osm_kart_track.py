@@ -13,7 +13,7 @@ Example:
     python scripts/import_osm_kart_track.py \
         --way-id 798432703 \
         --name "Adria Karting Raceway" \
-        --output examples/tracks/adria-karting-raceway.okl.json
+        --output examples/tracks/adria.okl.json
 
 The script refuses ways that are not closed and warns when the way is not tagged
 as a kart circuit, because the schema models a closed kart centerline only.

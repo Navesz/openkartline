@@ -8,7 +8,7 @@ import { INPUT_LIMITS } from './validation'
 const presets = Object.entries(PRESETS)
 
 describe('how many stations a lap is solved with', () => {
-  it('spaces them by distance on every shipped circuit, never wider than the spacing', () => {
+  it('spaces them by distance on every shipped circuit, until the format has no more to give', () => {
     for (const [key, track] of presets) {
       const count = stationCountFor(track)
       const lengthM = pathLength(track.centerline)

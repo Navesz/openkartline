@@ -16,7 +16,7 @@ Vite serves `http://localhost:5173` and proxies `/api` to `http://127.0.0.1:8000
 
 ## Current capabilities
 
-- 27 real circuits by country, three synthetic ones, and a closed centerline editor.
+- 28 real circuits by country, three synthetic ones, and a closed centerline editor.
 - Point drag/add/remove, pan, zoom, fit, undo, and redo.
 - Kart, driver, grip, braking, and margin inputs with visible bounds.
 - `.okl.json` local import/export, and links that carry a lap (`src/services/lapLink.ts`).
