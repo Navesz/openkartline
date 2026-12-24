@@ -19,8 +19,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 const openEditor = async (page: Page) => {
   await page.route('**/api/**', (route) => route.abort())
   await page.goto('./')
+  await page.getByLabel('Circuit', { exact: true }).selectOption('technical')
   const surface = page.getByRole('img', { name: /Aurora Circuit layout/ })
   await expect(surface).toBeVisible()
+  await page.getByRole('button', { name: 'Edit track' }).click()
+  await expect(page.locator('.control-point')).toHaveCount(13)
   return surface
 }
 
@@ -44,12 +47,12 @@ const viewWidthOf = async (surface: Locator) => Number((await viewBoxOf(surface)
 
 test('a dragged control point lands under the pointer, without re-framing the view', async ({ page }) => {
   const surface = await openEditor(page)
-  // Point 10 is the northernmost on Aurora Circuit. The fitted view is wider
-  // than the surface's shape, so the browser draws it with bands above and
-  // below, and a mapping that stretches y across those bands misses by more
+  // Point 5 is the easternmost on Aurora Circuit. The fitted view is taller
+  // than the surface's shape, so the browser draws it with bands left and
+  // right, and a mapping that stretches x across those bands misses by more
   // the further the pointer is from the middle. It is also an extreme of the
   // fit, so re-framing on the drag would visibly change the view box.
-  const point = controlPoint(page, 10)
+  const point = controlPoint(page, 5)
   const start = await centreOf(point)
   const fitted = await viewBoxOf(surface)
   const target = { x: start.x + 50, y: start.y + 30 }
@@ -74,8 +77,8 @@ test('a drag keeps its point across an overlay, and ends where it is released', 
   // over it go to the toolbar and never reach the drawing, so the point stops
   // at the toolbar's edge -- and the release lands there too, leaving a drag
   // that follows the next hover.
-  const toolbar = page.getByRole('toolbar', { name: 'Editor tools' })
-  const target = await centreOf(toolbar.locator('.toolbar-separator'))
+  const toolbar = page.getByRole('toolbar', { name: 'Map tools' })
+  const target = await centreOf(toolbar.getByRole('button', { name: 'Fit' }))
   const covered = await page.evaluate(
     ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
     target,
@@ -122,4 +125,31 @@ test('the wheel zooms about the pointer, and does not scroll the page', async ({
   await page.mouse.wheel(0, -120)
   await expect.poll(() => viewWidthOf(surface)).toBeLessThan(zoomedOutWidth)
   await expectUnder(point, anchor)
+})
+
+test('dragging the ground moves the map, and a dragged point gets a new lap once it is let go', async ({
+  page,
+}) => {
+  const surface = await openEditor(page)
+  const lap = page.locator('.lap-figure strong')
+  const before = await lap.textContent()
+  const fitted = await viewBoxOf(surface)
+  const box = (await surface.boundingBox())!
+
+  await page.mouse.move(box.x + 20, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 60, box.y + box.height / 2 + 10, { steps: 4 })
+  await page.mouse.up()
+  expect(await viewBoxOf(surface)).not.toBe(fitted)
+  expect(await lap.textContent()).toBe(before)
+
+  const point = controlPoint(page, 5)
+  const start = await centreOf(point)
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 40, start.y, { steps: 6 })
+  await page.mouse.up()
+  await expect(lap).not.toHaveText(before!)
+  await expect(page.getByRole('heading', { name: 'Estimated lap' })).toBeVisible()
+  await expect(page.locator('.racing-line')).not.toHaveClass(/outdated/)
 })

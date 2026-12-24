@@ -17,7 +17,7 @@ const GPX_LAP = `<?xml version="1.0"?>
   </trkseg></trk>
 </gpx>`
 
-test('imports a background image, calibrates, and simulates', async ({ page }) => {
+test('imports a background image, calibrates, and solves', async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort())
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
@@ -29,8 +29,10 @@ test('imports a background image, calibrates, and simulates', async ({ page }) =
   })
   await expect(page.getByText(/Image added/i)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Calibrate' })).toBeVisible()
-  // Simulation is blocked until the image has a scale.
-  await expect(page.getByRole('button', { name: /Simulate|Recalculate/ })).toBeDisabled()
+  // Nothing is solved over an image without a scale, and the panel says why.
+  await expect(page.getByText('The image has no scale yet. Set it with', { exact: false })).toBeVisible()
+  const lap = page.locator('.lap-figure strong')
+  const before = await lap.textContent()
 
   const svg = page.getByRole('img', { name: /layout/ })
   const box = await svg.boundingBox()
@@ -43,8 +45,12 @@ test('imports a background image, calibrates, and simulates', async ({ page }) =
   await page.getByRole('button', { name: 'Apply scale' }).click()
   await expect(page.getByText(/Scale applied/i)).toBeVisible()
 
-  await page.getByRole('button', { name: /Recalculate|Simulate/ }).click()
-  await expect(page.getByText('ESTIMATED LAP')).toBeVisible()
+  // The scale sizes the picture, not the track, so the lap still stands, and
+  // the points come out ready to be dragged onto the photo.
+  await expect(page.getByText('The image has no scale yet. Set it with', { exact: false })).toBeHidden()
+  await expect(lap).toHaveText(before!)
+  await expect(page.getByRole('heading', { name: 'Estimated lap' })).toBeVisible()
+  await expect(page.locator('.control-point').first()).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save' }).click()
@@ -69,7 +75,8 @@ test('imports a GPX lap as a editable centerline', async ({ page }) => {
     buffer: Buffer.from(GPX_LAP, 'utf-8'),
   })
   await expect(page.getByText(/GPS imported/i)).toBeVisible()
-  await page.getByRole('button', { name: /Recalculate|Simulate/ }).click()
-  await expect(page.getByText('ESTIMATED LAP')).toBeVisible()
-  await expect(page.getByText(/computed locally/i)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Estimated lap' })).toBeVisible()
+  await expect(page.locator('.lap-figure strong')).not.toHaveText('0:53.19')
+  // The credit belonged to the shape the trace replaced.
+  await expect(page.getByText(/OpenStreetMap contributors/)).toBeHidden()
 })

@@ -30,21 +30,20 @@ try {
   await capture(900)
   await capture(900)
 
-  // Switch to a real OSM circuit for the "draw the track" beat.
-  await page.getByLabel('Start from an example').selectOption('voltaRedonda')
+  // Another circuit: the map, the table and the lap time change at once.
+  await page.getByLabel('Circuit', { exact: true }).selectOption('adria')
+  await page.getByRole('heading', { name: 'Adria Karting Raceway' }).waitFor()
   await capture(700)
-  await page.getByRole('button', { name: 'Recalculate lap' }).click()
-  await page.getByText('ESTIMATED LAP').waitFor()
+  await page.getByRole('button', { name: 'Show corner 2 on the map' }).click()
   await capture(500)
   await capture(1200)
 
   // Playback beat: the kart marker circulating with brake/throttle colouring.
-  // The button's accessible name is "Animate" (the title attribute is not a name).
-  await page.getByRole('button', { name: 'Animate' }).click()
+  await page.getByRole('button', { name: 'Watch the lap' }).click()
   for (let beat = 0; beat < 8; beat += 1) {
     await capture(650)
   }
-  await page.getByRole('button', { name: 'Animate' }).click()
+  await page.getByRole('button', { name: 'Watch the lap' }).click()
   await capture(400)
 } finally {
   await browser.close()

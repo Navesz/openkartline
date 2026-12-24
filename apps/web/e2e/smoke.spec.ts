@@ -1,26 +1,91 @@
 import { expect, test } from '@playwright/test'
 
-test('plans a lap entirely in the browser', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (route) => route.abort())
-  await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
-  await expect(page.getByRole('img', { name: /Aurora Circuit layout/ })).toBeVisible()
-  await page.getByLabel('Start from an example').selectOption('hairpin')
-  await expect(page.getByLabel('Track name')).toHaveValue('Hairpin Complex')
-  await page.getByRole('button', { name: 'Recalculate lap' }).click()
-  await expect(page.getByText('Reference computed locally in the browser.')).toBeVisible()
-  await expect(page.getByText('ESTIMATED LAP')).toBeVisible()
 })
 
-test('draws each event number on its own marker', async ({ page }) => {
-  await page.route('**/api/**', (route) => route.abort())
+test('opens on a real circuit, already solved, with nothing in the way of the line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('./')
-  await expect(page.getByText('ESTIMATED LAP')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Volta Redonda layout/ })).toBeVisible()
+  await expect(page.getByText('Runs in your browser')).toBeVisible()
+  await expect(page.locator('.control-point')).toHaveCount(0)
+
+  // The four things a driver came for are all in the first screen.
+  for (const part of ['.lap-figure', '.racing-line', '.braking-table', '.lap-chart']) {
+    const box = await page.locator(part).boundingBox()
+    expect(box, part).not.toBeNull()
+    expect(box!.y + box!.height, part).toBeLessThanOrEqual(900)
+  }
+  await expect(page.locator('.lap-figure')).toHaveText(/^\d:\d\d\.\d\dsmooth baseline$/)
+
+  await page.keyboard.press('v')
+  await expect(page.locator('.control-point')).toHaveCount(76)
+})
+
+test("every circuit shows its own solved lap within a second, and never the last one's line", async ({
+  page,
+}) => {
+  await page.goto('./')
+  await expect(page.locator('.lap-figure strong')).toBeVisible()
+
+  // Every frame the browser paints from here on: the road, the line drawn on
+  // it, and the lap time beside them.
+  await page.evaluate(() => {
+    const seen: { road: string; line: string; lap: string; at: number }[] = []
+    Object.assign(window, { seen })
+    const look = () => {
+      const road = document.querySelector('.road')?.getAttribute('d') ?? ''
+      const line = document.querySelector('.line-casing')?.getAttribute('d') ?? ''
+      const lap = document.querySelector('.lap-figure strong')?.textContent ?? ''
+      const last = seen.at(-1)
+      if (!last || last.road !== road || last.line !== line || last.lap !== lap)
+        seen.push({ road, line, lap, at: performance.now() })
+      requestAnimationFrame(look)
+    }
+    look()
+    document
+      .querySelector('#preset')!
+      .addEventListener('change', () => Object.assign(window, { changedAt: performance.now() }), {
+        capture: true,
+      })
+  })
+  type Watched = Window & {
+    seen: { road: string; line: string; lap: string; at: number }[]
+    changedAt: number
+  }
+
+  const picker = page.getByLabel('Circuit', { exact: true })
+  for (const key of ['adria', 'casteloBranco', 'baltar', 'technical', 'oval', 'hairpin', 'voltaRedonda']) {
+    const before = await page.evaluate(() => (window as unknown as Watched).seen.length)
+    await picker.selectOption(key)
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as Watched).seen.length))
+      .toBeGreaterThan(before)
+    const took = await page.evaluate(() => {
+      const { seen, changedAt } = window as unknown as Watched
+      return seen.at(-1)!.at - changedAt
+    })
+    expect(took, key).toBeLessThan(1000)
+  }
+
+  const frames = await page.evaluate(() => (window as unknown as Watched).seen)
+  // One frame per circuit: road, line and time all change together. A line
+  // left over from the circuit before would be a frame of its own.
+  expect(frames).toHaveLength(8)
+  expect(new Set(frames.map((frame) => frame.lap)).size).toBe(7)
+  expect(frames[7]).toMatchObject({ road: frames[0].road, line: frames[0].line, lap: frames[0].lap })
+})
+
+test('draws each corner number on its own marker', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.locator('.corner-marker').first()).toBeVisible()
 
   // Measured by the engine rather than read from the transform attribute: the
   // label sits under two y flips, and only the rendered box shows where they
   // leave it.
-  const markers = await page.locator('.event-marker').evaluateAll((groups) =>
+  const markers = await page.locator('.corner-marker').evaluateAll((groups) =>
     groups.map((group) => {
       const circle = group.querySelector('circle')!.getBoundingClientRect()
       const label = group.querySelector('text')!.getBoundingClientRect()
@@ -28,10 +93,46 @@ test('draws each event number on its own marker', async ({ page }) => {
       const y = label.top + label.height / 2
       return {
         label: group.querySelector('text')!.textContent,
+        height: label.height,
         onMarker: x >= circle.left && x <= circle.right && y >= circle.top && y <= circle.bottom,
       }
     }),
   )
-  expect(markers.length).toBeGreaterThan(0)
+  const rows = await page.locator('.braking-table tbody tr').count()
+  expect(markers.map((marker) => marker.label)).toEqual(
+    Array.from({ length: rows }, (_, row) => `${row + 1}`),
+  )
   expect(markers.filter((marker) => !marker.onMarker)).toEqual([])
+  // Sized on screen, not in metres: they used to be 1.15 m tall, about 5 px.
+  expect(Math.min(...markers.map((marker) => marker.height))).toBeGreaterThan(11)
+})
+
+test('a click on a row lights the same corner on the map and in the chart', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('.braking-table tbody tr').nth(2).click()
+  await expect(page.locator('.corner-marker.active text')).toHaveText('3')
+  await expect(page.locator('.chart-corner.active text')).toHaveText('3')
+
+  await page.locator('.corner-marker').nth(4).click()
+  await expect(page.locator('.braking-table tr.active th')).toHaveText('5')
+})
+
+test('prints the map and the whole table on one A4 page', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can print to a file')
+  await page.goto('./')
+  await page.getByLabel('Circuit', { exact: true }).selectOption('casteloBranco')
+  await page.getByLabel('Class', { exact: true }).selectOption('senior')
+  // The longest table of the shipped circuits and the two karts in the fixtures.
+  await expect.poll(() => page.locator('.braking-table tbody tr').count()).toBeGreaterThan(12)
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.braking-table')).toBeVisible()
+  await expect(page.locator('.track-svg')).toBeVisible()
+  await expect(page.locator('.print-note')).toContainText('OpenStreetMap contributors')
+  for (const screenOnly of ['.app-header', '.control-panel', '.canvas-toolbar', '.chart-card', '.take-away'])
+    await expect(page.locator(screenOnly)).toBeHidden()
+
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+  expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
+  expect(pdf).toMatch(/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/)
 })
