@@ -1,5 +1,5 @@
-import { coalesceSimulationEvents } from '../domain/events'
-import { stabiliseDriveModes } from '../domain/driveMode'
+import { pedalsAt, stabiliseDriveModes } from '../domain/driveMode'
+import { edgeGapM } from '../domain/edgeGap'
 import { curvatureAt } from '../domain/geometry'
 import {
   DRIVETRAIN_EFFICIENCY,
@@ -8,6 +8,7 @@ import {
   kartEnvelope,
 } from '../domain/kartModel'
 import { LocalisedError } from '../domain/localisedError'
+import { edgeGapNotes, planRacingLine } from '../domain/plannedLine'
 import { simulateInBrowser } from '../domain/simulator'
 import { buildCanonicalTrackGeometry, matchCenterlineIndices } from '../domain/trackGeometry'
 import type { LapSample, ResultNote, SimulationRequest, SimulationResult } from '../domain/types'
@@ -102,7 +103,7 @@ export async function runSimulation(
 ): Promise<SimulationResult> {
   if (!preferApi) return simulateInBrowser(request)
 
-  const body = JSON.stringify(toApiRequest(request))
+  const body = JSON.stringify(toApiRequest(request, engineMarginFor(request)))
   let response: Response
   try {
     response = await fetchWithTimeout(`${API_BASE}/v1/simulations`, {
@@ -162,17 +163,32 @@ interface ApiResult {
   validation: { errors: { message: string }[]; warnings: { message: string }[] }
   summary: null | { track_length_m: number; lap_time_s: number; min_speed_mps: number; max_speed_mps: number }
   samples: ApiSample[]
-  markers: {
-    kind: 'brake_start' | 'brake_end' | 'acceleration_start' | 'apex'
-    sample_index: number
-    s_m: number
-    speed_mps: number
-  }[]
   assumptions: string[]
   warnings: string[]
 }
 
-export function toApiRequest(request: SimulationRequest) {
+/**
+ * The margin to send the engine so that its finished line keeps the user's.
+ *
+ * Worked out in the browser: the two solvers agree to roundoff, so the margin
+ * that corrects one corrects the other, and the engine is asked once instead of
+ * once per attempt. When the browser cannot solve the track the engine still
+ * gets its say, with the margin as the user typed it.
+ */
+function engineMarginFor({ track, settings }: SimulationRequest): number | undefined {
+  try {
+    return planRacingLine(track, settings).engineMarginM
+  } catch {
+    return undefined
+  }
+}
+
+export function toApiRequest(
+  request: SimulationRequest,
+  // The engine keeps the line's centre inside the corridor, so half a kart
+  // has to be part of the margin it is given.
+  engineMarginM: number = request.settings.safetyMarginM + KART_HALF_WIDTH_M,
+) {
   const { track, kart, settings } = request
   const canonical = buildCanonicalTrackGeometry(track, settings.sampleCount)
   const envelope = kartEnvelope(kart)
@@ -202,9 +218,7 @@ export function toApiRequest(request: SimulationRequest) {
     settings: {
       schema_version: '1.0',
       sample_count: settings.sampleCount,
-      // The engine keeps the line's centre inside the corridor, so half a kart
-      // has to be part of the margin it is given.
-      safety_margin_m: settings.safetyMarginM + KART_HALF_WIDTH_M,
+      safety_margin_m: engineMarginM,
       friction_exponent: FRICTION_EXPONENT,
     },
   }
@@ -255,21 +269,10 @@ export function fromApiResult(result: ApiResult, request: SimulationRequest): Si
     canonical.center,
     result.samples.map((sample) => ({ x: sample.x_m, y: sample.y_m })),
   )
-  const events = coalesceSimulationEvents(
-    result.markers
-      .filter((marker) => marker.kind !== 'brake_end')
-      .map((marker) => ({
-        kind:
-          marker.kind === 'brake_start'
-            ? ('brake' as const)
-            : marker.kind === 'apex'
-              ? ('apex' as const)
-              : ('throttle' as const),
-        sampleIndex: marker.sample_index,
-        sM: marker.s_m,
-        speedMps: marker.speed_mps,
-      })),
-    result.samples.length,
+  const { topSpeedMps } = kartEnvelope(request.kart)
+  const gapM = edgeGapM(
+    result.samples.map((sample) => ({ x: sample.x_m, y: sample.y_m })),
+    request.track,
   )
   return {
     source: 'api',
@@ -278,8 +281,8 @@ export function fromApiResult(result: ApiResult, request: SimulationRequest): Si
     trackLengthM: result.summary.track_length_m,
     maxSpeedMps: result.summary.max_speed_mps,
     minSpeedMps: result.summary.min_speed_mps,
-    events,
-    warnings: engineNotes(result),
+    edgeGapM: gapM,
+    warnings: [...engineNotes(result), ...edgeGapNotes(gapM, request.settings.safetyMarginM)],
     samples: withStableModes(
       result.samples.map((sample, index) => {
         const throttle = Math.max(0, Math.min(1, sample.throttle))
@@ -298,13 +301,10 @@ export function fromApiResult(result: ApiResult, request: SimulationRequest): Si
           leftBoundary: canonical.left[station],
           rightBoundary: canonical.right[station],
           speedMps: sample.speed_mps,
-          throttle,
-          brake,
+          ...pedalsAt({ throttle, brake }, sample.speed_mps, topSpeedMps),
           curvature: Number.isFinite(sample.curvature_1pm)
             ? sample.curvature_1pm
             : curvatureAt(canonical.center, station),
-          mode:
-            brake > 0.08 ? ('brake' as const) : throttle > 0.08 ? ('throttle' as const) : ('coast' as const),
           ...(typeof sample.heading_rad === 'number' ? { headingRad: sample.heading_rad } : {}),
           ...(typeof sample.longitudinal_accel_mps2 === 'number'
             ? { longitudinalAccelMps2: sample.longitudinal_accel_mps2 }

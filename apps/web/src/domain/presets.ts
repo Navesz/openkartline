@@ -595,6 +595,23 @@ export function toKartInput(preset: KartPreset): KartInput {
  */
 export const REAL_TRACK_KEYS = ['voltaRedonda', 'adria', 'casteloBranco', 'baltar'] as const
 
+/** The circuit the app opens on: a real one, so the first lap on screen is of a place. */
+export const DEFAULT_TRACK_KEY = 'voltaRedonda'
+
+/**
+ * Whether two tracks are the same circuit with a point or two moved, rather
+ * than two circuits.
+ *
+ * Every edit keeps the points it does not touch as they were, and every loader
+ * makes new ones, so a track that shares at least half of its points came from
+ * the other by editing.
+ */
+export function sharesLayout(a: TrackInput, b: TrackInput): boolean {
+  const points = new Set(a.centerline)
+  const shared = b.centerline.filter((point) => points.has(point)).length
+  return shared * 2 >= Math.max(a.centerline.length, b.centerline.length)
+}
+
 /**
  * The preset key a track currently matches, or `''` for one that is not a
  * preset any more -- imported, traced from GPS, edited away from it, or

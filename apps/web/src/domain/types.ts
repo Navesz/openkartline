@@ -83,15 +83,6 @@ export interface LapSample {
   frictionUtilization?: number
 }
 
-export interface SimulationEvent {
-  kind: 'brake' | 'apex' | 'throttle'
-  sampleIndex: number
-  /** Station along the racing line, in metres. */
-  sM: number
-  /** Speed at that station, in m/s. */
-  speedMps: number
-}
-
 /**
  * A note attached to a result: either a message this app owns, or text made
  * somewhere else.
@@ -111,8 +102,12 @@ export interface SimulationResult {
   trackLengthM: number
   maxSpeedMps: number
   minSpeedMps: number
+  /**
+   * Smallest distance between the side of the kart and the drawn edge, measured
+   * on the finished line; see `edgeGapM`. `null` when it could not be measured.
+   */
+  edgeGapM: number | null
   samples: LapSample[]
-  events: SimulationEvent[]
   warnings: ResultNote[]
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { lapCorners } from './corners'
 import { DEFAULT_KART, PRESETS } from './presets'
 
 // Force the ported engine to fail so the defensive fallback is exercised end
@@ -26,7 +27,8 @@ describe('simulateInBrowser defensive fallback', () => {
       true,
     )
     expect(result.maxSpeedMps).toBeLessThanOrEqual(DEFAULT_KART.topSpeedKph / 3.6)
-    expect(result.events.length).toBeGreaterThan(0)
+    // Drawn and listed like any other lap: the table reads these modes.
+    expect(lapCorners(result.samples).length).toBeGreaterThan(0)
     // A console warning is not a user-facing signal. The heuristic is a
     // different model -- measured 6.7% from the primary engine on the shipped
     // presets -- and it lands in the same hero slot, so the degradation has to
