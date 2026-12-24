@@ -127,8 +127,8 @@ describe('a session of several laps', () => {
     [25, 1.5, 1],
     [1, 2, 2],
   ])('keeps its shape at %i points a second with %f m of error on each', (hz, noiseM, driftM) => {
-    // Read point by point, the first came in 15% to 20% too long and off the
-    // edge, and the second as a lap that crossed itself.
+    // Read point by point, the first came in up to 5% too long, with the kart
+    // over the edge, and the second as a lap that crossed itself.
     for (const key of ['genk', 'larkhall', 'voltaRedonda']) {
       const session = drivenSession(PRESETS[key], { laps: 5, hz, noiseM, driftM, seed: 7 })
       const imported = gpsToTrack(session.points)

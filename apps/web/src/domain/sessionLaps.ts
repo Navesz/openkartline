@@ -103,9 +103,9 @@ function pointsToASide(trace: TracePoint[]): number {
 /**
  * The trace without the jitter of a receiver that logs many times a second.
  *
- * Each position is read off the parabola through its neighbours. Left in, half
- * a metre of jitter at 25 points a second is a zigzag twice as long as the
- * track, and it is what made a lap cross itself.
+ * Each position is read off the parabola through its neighbours. Left in, a
+ * metre and a half of jitter at 25 points a second makes a zigzag half as long
+ * again as the track, and that is what made a lap cross itself.
  */
 function steadied(trace: TracePoint[]): TracePoint[] {
   const reach = pointsToASide(trace)
