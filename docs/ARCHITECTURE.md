@@ -93,10 +93,31 @@ The API accepts `power_hp` because it is familiar in karting and converts it imm
 
 The path is a local baseline, not proof of global minimum curvature and not a joint minimum-time solution.
 
+### What the web app asks the pipeline for
+
+The solver is shared with the Python engine and pinned by the parity fixtures ([ADR 0005](adr/0005-parity-constrains-the-solver.md)). Two of its shortcomings are therefore handled in what the app asks for, not in the solver:
+
+- **Stations by distance.** `stationCountFor` (`apps/web/src/domain/stations.ts`) spaces them 3 m apart, or closer on short circuits. The solver stops at an iteration limit, so its answer depends on the station count; a fixed spacing gives each track one answer. `stations.test.ts` bounds what is left.
+- **The margin on the finished line.** The solver holds the margin at its stations, inside a smoothed corridor. `planRacingLine` (`apps/web/src/domain/plannedLine.ts`) measures the finished line against the drawn edges and, when it is short, solves again with the shortfall added. The same margin is sent to the Python engine. A line that still comes too close carries a warning.
+
+The braking table is derived from the drive mode of each sample (`apps/web/src/domain/corners.ts`), the same field that colours the line, for either engine. The engine's own markers are part of the API contract and are not displayed.
+
+### The circuits arrive after the first lap
+
+The shapes of the real circuits are the project files in `examples/tracks/`, with no second copy in the app. The one it opens on is in the first download. The rest are one chunk (`apps/web/src/domain/circuitShapes.ts`), asked for as soon as the first lap is on screen. The picker lists every circuit from the start, since names and countries are small (`circuits.ts`). `PRESETS` holds the shapes that are here, and components follow it with `useCircuits`.
+
+Until a shape is here, picking its circuit leaves the map and the lap as they are and says what is being fetched. A link to one waits for it before the app is drawn, so nobody sees the example first. A shape that never comes is an error with the name of the circuit in it.
+
+### One page, two orders
+
+On a phone the document runs circuit, map, lap, table, chart, forms; on a desktop the forms sit beside the map and come before it. `usePhone` (`apps/web/src/hooks/usePhone.ts`) holds the same media query as the stylesheet, and `App.tsx` reorders keyed children instead of mounting a second tree, so turning a phone keeps what is typed, selected and open. The document order is the reading order in both.
+
+`useMapGestures` owns every pointer on the map. While the map is only looked at, `touch-action: pan-y` leaves a finger to the page. Zoomed in or editing, the map takes it.
+
 ## Failure boundaries
 
 - HTML limits improve input ergonomics but domain validation remains authoritative.
-- Project imports have byte, point-count, numeric-range, and schema-version limits.
+- Project imports have byte, point-count, numeric-range, and schema-version limits. A lap link goes through the same reader, after a length limit and a check of its own.
 - API request collections and solver iterations are bounded.
 - Domain rejection is shown to the user and is never silently replaced by fallback output.
 - Numeric arrays are returned only for a successful state.

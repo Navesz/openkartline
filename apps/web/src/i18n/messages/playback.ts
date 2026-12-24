@@ -9,12 +9,10 @@ export const playback = defineMessages({
   'playback.rateGroupAria': { en: 'Playback speed', 'pt-BR': 'Velocidade de reprodução' },
   'playback.scrubLabel': { en: 'Position in the lap', 'pt-BR': 'Posição na volta' },
   'playback.simulatedNote': {
-    en: 'simulated lap · {rate}x replay takes {seconds} s',
-    'pt-BR': 'volta simulada · reprodução {rate}x leva {seconds} s',
+    en: 'at {rate}x, {seconds} s to watch',
+    'pt-BR': 'em {rate}x, {seconds} s para ver',
   },
-  'playback.pedalThrottle': { en: 'THR', 'pt-BR': 'ACEL' },
-  'playback.pedalBrake': { en: 'BRK', 'pt-BR': 'FREIO' },
-  'playback.modeBrake': { en: 'BRAKING', 'pt-BR': 'FREANDO' },
-  'playback.modeCoast': { en: 'COASTING', 'pt-BR': 'INÉRCIA' },
-  'playback.modeThrottle': { en: 'ON THROTTLE', 'pt-BR': 'ACELERANDO' },
+  'playback.modeBrake': { en: 'Braking', 'pt-BR': 'Freando' },
+  'playback.modeCoast': { en: 'Coasting', 'pt-BR': 'Sem pedal' },
+  'playback.modeThrottle': { en: 'On throttle', 'pt-BR': 'Acelerando' },
 })

@@ -39,9 +39,7 @@ describe('PlaybackBar', () => {
     renderBar({ rate: 3 })
     const lapTime = result.lapTimeS.toFixed(2)
     expect(screen.getByText(new RegExp(`/ ${lapTime} s`))).toBeInTheDocument()
-    expect(
-      screen.getByText(`simulated lap · 3x replay takes ${(result.lapTimeS / 3).toFixed(2)} s`),
-    ).toBeInTheDocument()
+    expect(screen.getByText(`at 3x, ${(result.lapTimeS / 3).toFixed(2)} s to watch`)).toBeInTheDocument()
   })
 
   it('reports the kart state at the current instant', () => {

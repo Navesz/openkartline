@@ -4,6 +4,11 @@
 # published against something already pinned is invisible to it. That is not
 # hypothetical here: the nanoid advisory sat in pnpm-lock.yaml and nothing in
 # CI ever looked at it — it surfaced only because a Dependabot job failed.
+#
+# One job per lockfile, with no dependency between them. They used to be steps
+# of a single job, and a step is skipped once an earlier one fails: while the
+# JavaScript audit was red, a certifi advisory in uv.lock went unreported.
+# tests/python/test_supply_chain_audit.py keeps the two apart.
 name: Supply chain audit
 
 on:
@@ -20,8 +25,8 @@ permissions:
   contents: read
 
 jobs:
-  audit:
-    name: Audit committed lockfiles
+  javascript:
+    name: Audit the JavaScript lockfile
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,6 +44,15 @@ jobs:
       # unattended job, which would train everyone to ignore this one.
       - name: Audit the JavaScript lockfile
         run: pnpm audit --audit-level moderate --ignore-registry-errors
+
+  python:
+    name: Audit the Python lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:

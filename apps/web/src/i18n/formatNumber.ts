@@ -27,12 +27,13 @@ export function formatNumber(locale: Locale, value: number, digits = 0): string 
  * Lap times are written this way in every timing screen and results sheet in
  * motorsport, and a reader comparing against one would be misled by a comma.
  * Rounded once before splitting, so a value just under a minute cannot render
- * as `0:60.00`.
+ * as `0:60.00`. A time that is not known to the hundredth takes fewer decimals.
  */
-export function formatLapTime(seconds: number): string {
+export function formatLapTime(seconds: number, decimals = 2): string {
   if (!Number.isFinite(seconds)) return '—'
-  const centiseconds = Math.round(seconds * 100)
-  const minutes = Math.floor(centiseconds / 6000)
-  const remainder = (centiseconds - minutes * 6000) / 100
-  return `${minutes}:${remainder.toFixed(2).padStart(5, '0')}`
+  const perSecond = 10 ** decimals
+  const units = Math.round(seconds * perSecond)
+  const minutes = Math.floor(units / (60 * perSecond))
+  const remainder = (units - minutes * 60 * perSecond) / perSecond
+  return `${minutes}:${remainder.toFixed(decimals).padStart(decimals ? decimals + 3 : 2, '0')}`
 }

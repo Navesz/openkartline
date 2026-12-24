@@ -11,6 +11,24 @@ OpenKartLine is designed to work locally without an account. Track projects and 
 - Analytics and crash reporting are opt-in if they are ever introduced.
 - Hosted sharing, accounts, or synchronization require a new privacy review and ADR.
 
+## Links to a lap
+
+"Copy link" (on a phone, "Share") puts the lap in the part of the address after the `#`. A browser does not send that part to any server, so opening a link tells GitHub Pages, or whoever hosts the app, that the page was opened and nothing about the lap. The app itself sends nothing either: a browser test opens a copied link and checks that no request carries the track.
+
+- **In the link:** the shape of the track in metres, its name, width, direction and credit line, the kart and driver figures, and the margin. A circuit from the app's own list goes by name instead of by shape.
+- **Not in the link:** the background photo, where on Earth the track is, the driven lap time, and any date or time.
+- **Who can read it:** everyone who has the link. It stays in the chat it was pasted into and in the browser history of whoever opened it, and it cannot be taken back. A name or a body weight typed into the app is in it, so look before sending.
+
+The app writes only the names of a listed circuit and kart class into the address by itself. Anything typed, drawn, or imported stays out of it until you copy the link.
+
+## What stays on the device
+
+The lap on screen is kept in the tab's own storage (`sessionStorage`), so that a reload, or a phone that drops the tab to save memory, does not lose it. That covers the track, the photo behind it, the kart and driver figures, and the best lap out of a GPS file. It never leaves the browser and is gone when the tab is closed; "Restore example" removes it sooner. Only the chosen language is kept for longer. To keep a lap, save the project file.
+
+## GPS files
+
+A GPS file is read in the browser and is not uploaded. The app keeps the shape of the track that the laps in it make, in metres from the middle of the track, and the best lap time. The positions on Earth, the dates and the single laps are dropped once the file is read. The file's name becomes the name of the track: change it before saving or sharing if it says more than you want.
+
 ## User responsibilities
 
 Review projects before sharing. Remove unnecessary timestamps and metadata, confirm track imagery rights, and obtain consent from anyone whose information is represented. Public bug reports should use synthetic fixtures.

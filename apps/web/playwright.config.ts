@@ -39,5 +39,8 @@ export default defineConfig({
     command: `pnpm build && pnpm preview --host 127.0.0.1 --port ${e2ePort}`,
     url: `http://127.0.0.1:${e2ePort}`,
     reuseExistingServer: false,
+    // The command builds before it serves, and the default minute was not enough
+    // for that on a busy machine: the suite gave up before its first test.
+    timeout: 180_000,
   },
 })

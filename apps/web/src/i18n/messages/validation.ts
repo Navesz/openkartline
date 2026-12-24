@@ -18,8 +18,9 @@ export const validation = defineMessages({
     'pt-BR': 'A largura deve ser maior que zero e no máximo {max} m.',
   },
   'validation.backgroundUncalibrated': {
-    en: "The background image doesn't have a scale yet: use the Calibrate tool on the map before simulating.",
-    'pt-BR': 'A imagem de fundo ainda não tem escala: use a ferramenta Calibrar no mapa antes de simular.',
+    en: 'The image has no scale yet. Set it with the Calibrate tool on the map, or with the two fields above.',
+    'pt-BR':
+      'A imagem ainda não tem escala. Defina com a ferramenta Calibrar no mapa ou nos dois campos acima.',
   },
   'validation.kartMass': {
     en: 'Kart mass must be between {min} and {max} kg.',

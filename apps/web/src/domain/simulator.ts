@@ -1,5 +1,5 @@
-import { coalesceSimulationEvents } from './events'
-import { stabiliseDriveModes } from './driveMode'
+import { pedalsAt, stabiliseDriveModes } from './driveMode'
+import { edgeGapM } from './edgeGap'
 import { curvatureAt, distance, normalAt, pathLength } from './geometry'
 import {
   brakeAccelMps2,
@@ -8,20 +8,12 @@ import {
   KART_HALF_WIDTH_M,
   kartEnvelope,
 } from './kartModel'
-import { buildDrivingMarkers } from './engine/markers'
-import { minimumBendingPath } from './engine/minimumBending'
-import { pathChannels, prepareTrackGeometry } from './engine/prepareTrack'
+import { pathChannels } from './engine/prepareTrack'
 import { solveSpeedProfile } from './engine/speedProfile'
+import { edgeGapNotes, planRacingLine } from './plannedLine'
 import { racingLineOffsets } from './racingLine'
 import { buildCanonicalTrackGeometry } from './trackGeometry'
-import type {
-  KartInput,
-  LapSample,
-  ResultNote,
-  SimulationEvent,
-  SimulationRequest,
-  SimulationResult,
-} from './types'
+import type { KartInput, LapSample, ResultNote, SimulationRequest, SimulationResult } from './types'
 
 export function availableDriveAcceleration(
   speedMps: number,
@@ -39,38 +31,6 @@ export function availableBrakingAcceleration(
   return brakeAccelMps2(speedMps, lateralAccelerationMps2, kartEnvelope(kart))
 }
 
-const modeOf = (brake: number, throttle: number): LapSample['mode'] =>
-  brake > 0.08 ? 'brake' : throttle > 0.08 ? 'throttle' : 'coast'
-
-/** Default iterations of the minimum-bending optimizer, matching the engine schema. */
-const DEFAULT_PATH_SMOOTHING_ITERATIONS = 20
-
-/**
- * Map the engine's driving markers onto the UI's event kinds —
- * the same mapping `fromApiResult` applies to API results.
- */
-function eventsFromMarkers(
-  markers: ReturnType<typeof buildDrivingMarkers>,
-  sampleCount: number,
-): SimulationEvent[] {
-  return coalesceSimulationEvents(
-    markers
-      .filter((marker) => marker.kind !== 'brake_end')
-      .map((marker) => ({
-        kind:
-          marker.kind === 'brake_start'
-            ? ('brake' as const)
-            : marker.kind === 'apex'
-              ? ('apex' as const)
-              : ('throttle' as const),
-        sampleIndex: marker.sampleIndex,
-        sM: marker.sM,
-        speedMps: marker.speedMps,
-      })),
-    sampleCount,
-  )
-}
-
 /**
  * Browser pipeline equivalent to the Python engine: the same corridor
  * preparation, the same minimum-bending line optimizer, and the same iterative
@@ -82,20 +42,10 @@ function eventsFromMarkers(
  */
 function simulateWithMinimumBending(request: SimulationRequest): SimulationResult {
   const { track, kart, settings } = request
-  const canonical = buildCanonicalTrackGeometry(track, settings.sampleCount)
-  // The engine constrains the line's centre, so the margin it receives has to
-  // include half a kart on top of the driver's own buffer — as in toApiRequest.
-  const engineSafetyMarginM = settings.safetyMarginM + KART_HALF_WIDTH_M
-  const prepared = prepareTrackGeometry(canonical.left, canonical.right, track.direction, {
-    sampleCount: settings.sampleCount,
-    safetyMarginM: engineSafetyMarginM,
-  })
-  const { path, diagnostics } = minimumBendingPath(prepared, {
-    safetyMarginM: engineSafetyMarginM,
-    iterations: settings.pathSmoothingIterations ?? DEFAULT_PATH_SMOOTHING_ITERATIONS,
-  })
+  const { prepared, path, diagnostics, gapM } = planRacingLine(track, settings)
   const { station, segmentLengths, heading, curvature } = pathChannels(path)
-  const profile = solveSpeedProfile(curvature, segmentLengths, kartEnvelope(kart), {
+  const envelope = kartEnvelope(kart)
+  const profile = solveSpeedProfile(curvature, segmentLengths, envelope, {
     frictionExponent: FRICTION_EXPONENT,
   })
 
@@ -108,10 +58,12 @@ function simulateWithMinimumBending(request: SimulationRequest): SimulationResul
     distanceM: station[index],
     elapsedS: profile.elapsed[index],
     speedMps: profile.speed[index],
-    throttle: profile.throttle[index],
-    brake: profile.brake[index],
+    ...pedalsAt(
+      { throttle: profile.throttle[index], brake: profile.brake[index] },
+      profile.speed[index],
+      envelope.topSpeedMps,
+    ),
     curvature: curvature[index],
-    mode: modeOf(profile.brake[index], profile.throttle[index]),
     headingRad: heading[index],
     longitudinalAccelMps2: profile.longitudinalAccel[index],
     lateralAccelMps2: profile.lateralAccel[index],
@@ -126,68 +78,19 @@ function simulateWithMinimumBending(request: SimulationRequest): SimulationResul
     { key: 'project.warningMvpEstimate' },
     ...(track.widthM < 5 ? [{ key: 'project.warningNarrowTrack' } as const] : []),
     ...(diagnostics.converged ? [] : [{ key: 'project.warningNotConverged' } as const]),
+    ...edgeGapNotes(gapM, settings.safetyMarginM),
   ]
-  // The apex spacing rule wraps with `trackLengthM - gap`, so this has to be
-  // the length of the racing line the stations sit on -- `simulation.py:233`
-  // passes `path_length`. Passing the centerline's length made that term
-  // negative for apex pairs straddling s = 0 and changed which apexes survived.
-  const pathLengthM = segmentLengths.reduce((sum, length) => sum + length, 0)
   return {
     source: 'browser',
     solver: 'browser-minimum-bending-v1',
     lapTimeS: profile.lapTimeS,
-    trackLengthM: pathLengthM,
+    trackLengthM: segmentLengths.reduce((sum, length) => sum + length, 0),
     maxSpeedMps: Math.max(...profile.speed),
     minSpeedMps: Math.min(...profile.speed),
+    edgeGapM: gapM,
     samples,
-    events: eventsFromMarkers(
-      buildDrivingMarkers(station, path, curvature, profile, pathLengthM),
-      samples.length,
-    ),
     warnings,
   }
-}
-
-function buildEvents(samples: LapSample[]): SimulationEvent[] {
-  const events: SimulationEvent[] = []
-  samples.forEach((sample, index) => {
-    const previous = samples[(index - 1 + samples.length) % samples.length]
-    if (sample.brake > 0.2 && previous.brake <= 0.2) {
-      events.push({
-        kind: 'brake',
-        sampleIndex: index,
-        sM: sample.distanceM,
-        speedMps: sample.speedMps,
-      })
-    }
-    let isApex = Math.abs(sample.curvature) > 0.012
-    for (let offset = -5; offset <= 5 && isApex; offset += 1) {
-      if (
-        offset !== 0 &&
-        Math.abs(samples[(index + offset + samples.length) % samples.length].curvature) >
-          Math.abs(sample.curvature)
-      ) {
-        isApex = false
-      }
-    }
-    if (isApex) {
-      events.push({
-        kind: 'apex',
-        sampleIndex: index,
-        sM: sample.distanceM,
-        speedMps: sample.speedMps,
-      })
-    }
-    if (sample.throttle > 0.35 && previous.throttle <= 0.35) {
-      events.push({
-        kind: 'throttle',
-        sampleIndex: index,
-        sM: sample.distanceM,
-        speedMps: sample.speedMps,
-      })
-    }
-  })
-  return coalesceSimulationEvents(events, samples.length)
 }
 
 /**
@@ -270,10 +173,8 @@ function simulateWithAnchorHeuristic(request: SimulationRequest): SimulationResu
       distanceM: cumulative,
       elapsedS: elapsed,
       speedMps: speeds[index],
-      throttle,
-      brake,
+      ...pedalsAt({ throttle, brake }, speeds[index], topSpeed),
       curvature: curvature[index],
-      mode: brake > 0.08 ? 'brake' : throttle > 0.08 ? 'throttle' : 'coast',
     }
     cumulative += segmentLengths[index]
     elapsed += segmentTimes[index]
@@ -287,9 +188,11 @@ function simulateWithAnchorHeuristic(request: SimulationRequest): SimulationResu
   })
 
   const lapTimeS = segmentTimes.reduce((sum, time) => sum + time, 0)
+  const gapM = edgeGapM(line, track)
   const warnings: ResultNote[] = [
     { key: 'project.warningMvpEstimate' },
     ...(track.widthM < 5 ? [{ key: 'project.warningNarrowTrack' } as const] : []),
+    ...edgeGapNotes(gapM, settings.safetyMarginM),
   ]
   return {
     source: 'browser',
@@ -298,8 +201,8 @@ function simulateWithAnchorHeuristic(request: SimulationRequest): SimulationResu
     trackLengthM: pathLength(line),
     maxSpeedMps: Math.max(...speeds),
     minSpeedMps: Math.min(...speeds),
+    edgeGapM: gapM,
     samples,
-    events: buildEvents(samples),
     warnings,
   }
 }

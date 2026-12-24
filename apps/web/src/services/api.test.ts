@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { KART_HALF_WIDTH_M, kartEnvelope } from '../domain/kartModel'
 import { INPUT_LIMITS } from '../domain/validation'
+import { edgeGapNotes, planRacingLine } from '../domain/plannedLine'
 import { DEFAULT_KART, PRESETS } from '../domain/presets'
 import type { SimulationRequest, SimulationResult } from '../domain/types'
 import type { Translate } from '../i18n/context'
@@ -58,6 +59,52 @@ describe('engine API adapter', () => {
     // include half a kart on top of the driver's own buffer.
     expect(body.settings.safety_margin_m).toBe(0.5 + KART_HALF_WIDTH_M)
     expect(body).not.toHaveProperty('centerline')
+  })
+
+  it('asks the engine for the margin that makes the finished line keep the one asked for', async () => {
+    // Sent as typed, the margin comes back unkept: the engine holds it at its
+    // own stations, inside a corridor it has smoothed. The browser solves the
+    // same line, so it knows how much more to ask for.
+    const settings = { safetyMarginM: 0.15, sampleCount: 422 }
+    const adria: SimulationRequest = { track: PRESETS.adria, kart: DEFAULT_KART, settings }
+    const fetch = vi.fn().mockRejectedValue(new TypeError('offline'))
+    vi.stubGlobal('fetch', fetch)
+    const answer = await runSimulation(adria, true)
+    const sent = JSON.parse(fetch.mock.calls[0][1].body).settings.safety_margin_m
+    expect(sent).toBeGreaterThan(settings.safetyMarginM + KART_HALF_WIDTH_M + 0.1)
+    expect(sent).toBe(planRacingLine(PRESETS.adria, settings).engineMarginM)
+    expect(answer.edgeGapM).toBeGreaterThanOrEqual(0.145)
+  })
+
+  it('warns when a line the engine returns is closer to the edge than asked', async () => {
+    const settings = { safetyMarginM: 0.15, sampleCount: 200 }
+    const { path } = planRacingLine(PRESETS.oval, { ...settings, safetyMarginM: 0 })
+    const samples = path.map(({ x, y }, index) => ({
+      s_m: index,
+      x_m: x,
+      y_m: y,
+      curvature_1pm: 0.01,
+      speed_mps: 10,
+      elapsed_time_s: index / 10,
+      throttle: 0.5,
+      brake: 0,
+    }))
+    respondWith(
+      JSON.stringify({
+        engine_version: '0.1.0',
+        status: { state: 'success', message: 'ok' },
+        validation: { errors: [], warnings: [] },
+        summary: { track_length_m: 200, lap_time_s: 20, min_speed_mps: 10, max_speed_mps: 10 },
+        samples: samples.map((sample) => ({ ...sample, x_m: 50 + (sample.x_m - 50) * 1.06 })),
+        assumptions: [],
+        warnings: [],
+      }),
+      200,
+    )
+    const result = await runSimulation({ track: PRESETS.oval, kart: DEFAULT_KART, settings }, true)
+    expect(result.edgeGapM).toBeLessThan(0.14)
+    expect(result.warnings).toEqual(edgeGapNotes(result.edgeGapM, 0.15))
+    expect(result.warnings).toHaveLength(1)
   })
 
   it('uses the browser solver when the API request fails', async () => {
@@ -166,7 +213,6 @@ describe('engine API adapter', () => {
     const result = await runSimulation(request, true)
     expect(result.source).toBe('api')
     expect(result.solver).toBe('engine-0.1.0')
-    expect(result.events[0]).toEqual(expect.objectContaining({ kind: 'throttle', sampleIndex: 1 }))
     // The extended physics channels ride along when the engine provides them.
     expect(result.samples[2]).toEqual(
       expect.objectContaining({
@@ -269,8 +315,8 @@ describe('engine failures follow the language on screen', () => {
   it('names the HTTP status when the body says nothing', async () => {
     respondWith('Internal Server Error', 500)
     const run = runSimulation(request, true)
-    expect(await failureText(run, 'en')).toBe('The MVP physics engine responded with HTTP 500.')
-    expect(await failureText(run, 'pt-BR')).toBe('O motor físico MVP respondeu com HTTP 500.')
+    expect(await failureText(run, 'en')).toBe('The Python engine responded with HTTP 500.')
+    expect(await failureText(run, 'pt-BR')).toBe('O motor Python respondeu com HTTP 500.')
   })
 
   it('names the rejected field in either language, keeping the reason the server gave', async () => {
@@ -307,8 +353,8 @@ describe('engine failures follow the language on screen', () => {
       200,
     )
     const run = runSimulation(request, true)
-    expect(await failureText(run, 'en')).toBe('The MVP physics engine did not complete the simulation.')
-    expect(await failureText(run, 'pt-BR')).toBe('O motor físico MVP não concluiu a simulação.')
+    expect(await failureText(run, 'en')).toBe('The Python engine did not complete the simulation.')
+    expect(await failureText(run, 'pt-BR')).toBe('O motor Python não concluiu a simulação.')
   })
 })
 

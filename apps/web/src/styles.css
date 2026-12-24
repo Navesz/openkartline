@@ -1,36 +1,37 @@
 :root {
   color-scheme: dark;
-  font-family: Inter, 'Segoe UI Variable Display', ui-sans-serif, system-ui, sans-serif;
-  color: #eef4ef;
-  background: #0c100e;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  --bg: #0c100e;
-  --panel: #131915;
-  --panel-soft: #171f1a;
-  --line: #2a342e;
-  --line-soft: #202923;
-  --header-height: 68px;
-  --muted: #91a097;
+  --bg: #0e1110;
+  --panel: #141816;
+  --raised: #1c211f;
+  --line: #2a302d;
+  --line-strong: #3d4541;
+  --header-height: 56px;
+  --ink: #f3f5f2;
+  --ink-2: #c5ccc7;
   /*
-   * Dim text that still clears WCAG AA at small sizes, where 4.5:1 is the floor
-   * for text under 18pt. It replaced nine hardcoded greens, eight of which fell
-   * short on the surface behind them, from 1.83:1 for the step numbers up to
-   * 4.49:1.
-   *
-   * Light text on dark surfaces is closest to failing on the lightest surface,
-   * not the darkest. Here that is a hovered or selected event row (#19211c),
-   * where this reads 4.63:1; it reads 5.39:1 on the page background. The
-   * previous #7b8880 was 4.45:1 on that row. A new surface lighter than the row
-   * needs this checked again.
+   * The dimmest text there is. It has to clear WCAG AA, 4.5:1, on the lightest
+   * surface it sits on, because light text on dark is closest to failing there
+   * and not on the darkest. That is `--raised`, under a highlighted table row,
+   * where it reads 6.0:1. A lighter surface needs this checked again.
    */
-  --muted-soft: #7e8b83;
+  --ink-3: #969f99;
   --green: #6ee7a8;
-  --green-deep: #35b878;
   --yellow: #ffd166;
   --red: #ff5c4d;
-  --cyan: #61dafb;
-  --mono: 'Cascadia Code', 'SFMono-Regular', Consolas, ui-monospace, monospace;
+  --asphalt: #3a403d;
+  --sans: Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /*
+   * DIN, the lettering of road signs and brake boards, from whatever the system
+   * carries: Bahnschrift on Windows, DIN Alternate on Apple, Roboto Condensed
+   * on Android. Nothing is downloaded for it.
+   */
+  --figures: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--sans);
+  font-size: 100%;
+  color: var(--ink);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
 }
 
 * {
@@ -45,11 +46,22 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: radial-gradient(circle at 60% -20%, #18251d 0, var(--bg) 40%);
+  background: var(--bg);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 button,
@@ -63,6 +75,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 summary:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
@@ -74,7 +87,7 @@ summary:focus-visible {
   left: 1rem;
   top: -4rem;
   padding: 0.65rem 1rem;
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--green);
   color: #08100b;
   font-weight: 700;
@@ -92,15 +105,70 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
+/* One plain button, for everything that is not the lap itself. */
+.header-actions button,
+.header-actions a,
+.project-actions button,
+.canvas-toolbar button,
+.import-tools-row button,
+.take-away-buttons button,
+.share button,
+.solve-again,
+.point-picker button,
+.remove-point-button,
+.playback-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 34px;
+  padding: 0 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.import-tools-row button,
+.take-away-buttons button,
+.share button,
+.solve-again,
+.point-picker button,
+.remove-point-button {
+  border-color: var(--line-strong);
+}
+.header-actions button:hover,
+.header-actions a:hover,
+.project-actions button:hover:not(:disabled),
+.canvas-toolbar button:hover:not(:disabled),
+.import-tools-row button:hover,
+.take-away-buttons button:hover,
+.share button:hover:not(:disabled),
+.solve-again:hover:not(:disabled),
+.point-picker button:hover:not(:disabled),
+.remove-point-button:hover:not(:disabled),
+.playback-bar button:hover {
+  background: var(--raised);
+  color: var(--ink);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---- Header ----------------------------------------------------------- */
+
 .app-header {
   height: var(--header-height);
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
-  padding: 0 clamp(1rem, 2.6vw, 2.4rem);
-  gap: 1.5rem;
-  background: rgba(12, 16, 14, 0.92);
-  backdrop-filter: blur(16px);
+  gap: 1.25rem;
+  padding: 0 1.25rem;
+  background: var(--bg);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -108,727 +176,109 @@ summary:focus-visible {
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.72rem;
+  gap: 0.65rem;
   text-decoration: none;
-  color: #fff;
+  color: var(--ink);
   margin-right: auto;
 }
 .brand > span:last-child {
   display: flex;
-  flex-direction: column;
-  line-height: 1;
+  align-items: baseline;
+  gap: 0.6rem;
 }
 .brand strong {
-  font-size: 1rem;
-  letter-spacing: -0.03em;
+  font: 700 1.0625rem/1 var(--figures);
 }
 .brand small {
-  color: var(--green);
-  font: 500 0.56rem/1.7 var(--mono);
-  letter-spacing: 0.17em;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
 }
 .brand-mark {
   display: flex;
   flex-shrink: 0;
 }
-.language-switch {
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.language-switch button {
-  border: 0;
-  border-radius: 0;
-  padding: 0.34rem 0.6rem;
-  font: 600 0.68rem/1 var(--mono);
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  background: transparent;
-}
-.language-switch button.active {
-  background: var(--green);
-  color: #06120c;
-}
 .header-status {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--muted);
-  font-size: 0.74rem;
-  border: 1px solid var(--line);
-  padding: 0.36rem 0.65rem;
-  border-radius: 999px;
-}
-.header-status > span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #69736d;
-}
-.header-status > .online {
-  background: var(--green);
-  box-shadow: 0 0 8px var(--green);
-}
-.header-status > .local {
-  background: var(--yellow);
+  color: var(--ink-3);
+  font-size: 0.8125rem;
 }
 .header-actions {
   display: flex;
-  gap: 0.35rem;
+  gap: 0.15rem;
   align-items: center;
 }
-.header-actions button,
-.header-actions a,
-.project-actions button {
-  border: 0;
-  background: transparent;
-  color: #c7d1ca;
+.language-switch {
   display: flex;
-  gap: 0.42rem;
-  align-items: center;
-  padding: 0.55rem 0.66rem;
-  border-radius: 0.42rem;
-  text-decoration: none;
-  font-size: 0.78rem;
-  cursor: pointer;
+  margin-right: 0.4rem;
 }
-.header-actions button:hover,
-.header-actions a:hover,
-.project-actions button:hover:not(:disabled) {
-  color: #fff;
-  background: #19201c;
+.header-actions .language-switch button {
+  padding: 0 0.5rem;
+  color: var(--ink-3);
 }
+.header-actions .language-switch button.active {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--green);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* ---- What this is, and what just happened ------------------------------ */
 
 main {
-  max-width: 1840px;
-  margin: auto;
-  padding: 0 clamp(0.8rem, 2.4vw, 2.4rem) 2rem;
+  max-width: 1920px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
 }
-.intro-bar {
-  min-height: 116px;
+.lead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-  border-bottom: 1px solid var(--line-soft);
+  gap: 1.25rem;
+  min-height: 60px;
+  padding: 0.6rem 0;
 }
-.intro-bar h1 {
-  margin: 0.25rem 0 0.2rem;
-  font-size: clamp(1.45rem, 2.4vw, 2.2rem);
-  letter-spacing: -0.045em;
-  line-height: 1.05;
-}
-.intro-bar p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-.eyebrow {
-  color: var(--green);
-  font: 500 0.61rem/1 var(--mono);
-  letter-spacing: 0.15em;
-}
-.project-actions {
+.lead-text {
   display: flex;
-  gap: 0.25rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+  margin-right: auto;
 }
-.project-actions button {
-  border: 1px solid var(--line);
-  padding: 0.55rem;
+.lead h1 {
+  font: 700 1.375rem/1.25 var(--figures);
 }
-.project-actions button:disabled {
-  opacity: 0.28;
-  cursor: not-allowed;
+.lead-text p {
+  color: var(--ink-2);
 }
-
-.workspace-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 310px) minmax(500px, 1fr) minmax(250px, 300px);
-  align-items: start;
-  gap: 1px;
-  background: var(--line);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overflow: hidden;
-  margin-top: 1.2rem;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.28);
-}
-.control-panel,
-.results-panel,
-.visual-workspace {
-  background: var(--panel);
-  min-width: 0;
-}
-.control-panel {
-  min-height: 720px;
-}
-.panel-section {
-  padding: 1.2rem;
-  border-bottom: 1px solid var(--line);
-}
-.section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 1.1rem;
-}
-.section-heading h2 {
-  margin: 0.28rem 0 0;
-  font-size: 1rem;
-  letter-spacing: -0.02em;
-}
-.step-number {
-  float: right;
-  color: var(--muted-soft);
-  font: 0.62rem var(--mono);
-  margin: 0.08rem 0 0 0.7rem;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.42rem;
-  margin: 0 0 0.82rem;
-  min-width: 0;
-}
-.field-label {
-  color: #b7c2ba;
-  display: flex;
-  gap: 0.38rem;
-  align-items: center;
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-.field small {
-  color: #718078;
-  font-size: 0.6rem;
-  line-height: 1.3;
-}
-.field input,
-.field select {
-  appearance: none;
-  width: 100%;
-  color: #f1f5f2;
-  background: #0f1411;
-  border: 1px solid #303b34;
-  border-radius: 6px;
-  height: 38px;
-  padding: 0 0.7rem;
-  font: 500 0.76rem var(--mono);
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.field input:hover,
-.field select:hover {
-  border-color: #4a5c51;
-}
-.field input:focus,
-.field select:focus {
-  outline: none;
-  border-color: var(--green-deep);
-  box-shadow: 0 0 0 2px rgba(110, 231, 168, 0.1);
-}
-.input-with-unit,
-.select-wrap {
-  position: relative;
-  display: block;
-}
-.input-with-unit input {
-  padding-right: 3.25rem;
-}
-.input-with-unit > span {
-  position: absolute;
-  top: 50%;
-  right: 0.62rem;
-  transform: translateY(-50%);
-  color: var(--muted-soft);
-  font: 0.6rem var(--mono);
-  pointer-events: none;
-}
-.select-wrap select {
-  padding-right: 2rem;
-}
-.select-wrap svg {
-  position: absolute;
-  right: 0.65rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted-soft);
-  pointer-events: none;
-}
-.two-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 0.7rem;
-}
-.track-meta {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted-soft);
-  font: 0.57rem var(--mono);
-  text-transform: uppercase;
-}
-.import-tools {
-  margin-top: 0.85rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line-soft);
-  display: grid;
-  gap: 0.55rem;
-}
-.import-tools-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
-}
-.import-tools-row button {
-  justify-content: center;
-  font-size: 0.62rem;
-}
-.background-status {
-  margin: 0;
-  color: #7d8d84;
-  font-size: 0.62rem;
-  line-height: 1.4;
-}
-/* The keyboard route to calibration, beside the image status it belongs to. */
-.keyboard-calibration {
-  display: grid;
-  gap: 0.35rem;
-  margin-top: 0.4rem;
-}
-.keyboard-calibration .link-button {
-  justify-self: start;
-}
-.link-button {
-  display: inline;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.point-editor {
-  margin-top: 0.8rem;
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--line-soft);
-}
-.point-editor summary {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: #93a299;
-  font-size: 0.67rem;
-  cursor: pointer;
-  list-style: none;
-}
-.point-editor summary svg:last-child {
-  margin-left: auto;
-  transition: transform 0.2s;
-}
-.point-editor[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.point-picker {
-  display: grid;
-  grid-template-columns: 30px auto 1fr 30px;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0.75rem 0 0.65rem;
-  color: var(--muted);
-  font-size: 0.62rem;
-}
-.point-picker button,
-.remove-point-button {
-  min-height: 30px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: #101512;
-  color: #9cab9f;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.point-picker button:disabled,
-.remove-point-button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-.point-picker select {
-  height: 30px;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: #101512;
-  color: #e7eee9;
-  font: 0.62rem var(--mono);
-  padding: 0 0.4rem;
-}
-.point-coordinates {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
-}
-.remove-point-button {
-  width: 100%;
-  gap: 0.4rem;
-  color: #cf8a82;
-  font-size: 0.62rem;
-}
-.issue-list {
-  margin-top: 0.8rem;
-}
-.issue-list p {
-  border-left: 2px solid var(--yellow);
-  background: rgba(255, 209, 102, 0.06);
-  color: #dccb9c;
-  padding: 0.5rem 0.55rem;
-  margin: 0.35rem 0;
-  font-size: 0.64rem;
-  line-height: 1.45;
-}
-.issue-list p.error {
-  border-color: var(--red);
-  background: rgba(255, 92, 77, 0.06);
-  color: #f1a29a;
-}
-.advanced-settings {
-  border-top: 1px solid var(--line-soft);
-  padding-top: 0.75rem;
-}
-.advanced-settings summary,
-.warnings summary {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: #93a299;
-  font-size: 0.69rem;
-  cursor: pointer;
-  list-style: none;
-}
-.advanced-settings summary svg:last-child {
-  margin-left: auto;
-  transition: transform 0.2s;
-}
-.advanced-settings[open] summary svg:last-child {
-  transform: rotate(180deg);
-}
-.advanced-settings > .two-columns {
-  margin-top: 1rem;
-}
-.mass-summary {
-  margin-top: 0.9rem;
-  padding: 0.65rem 0.75rem;
-  background: #19221c;
-  border: 1px solid #2d3c33;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 0.68rem;
-}
-.mass-summary svg {
-  color: var(--green);
-}
-.mass-summary strong {
-  margin-left: auto;
-  color: #fff;
-  font: 0.72rem var(--mono);
-}
-
-.visual-workspace {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  background: var(--line);
-}
-.track-stage {
-  height: clamp(420px, 49vw, 650px);
-  position: relative;
-  background: #111713;
-  overflow: hidden;
-  /* The skip link scrolls this to the top of the viewport, where the sticky
-     header would sit over the toolbar holding the first thing Tab reaches. */
-  scroll-margin-top: calc(var(--header-height) + 0.85rem);
-}
-.track-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: none;
-  user-select: none;
-}
-.canvas-bg {
-  fill: url(#small-grid);
-}
-.canvas-toolbar {
-  position: absolute;
-  top: 0.85rem;
-  left: 0.85rem;
-  z-index: 2;
-  display: flex;
-  gap: 0.22rem;
-  align-items: center;
-  background: rgba(12, 17, 14, 0.88);
-  border: 1px solid #344139;
-  padding: 0.28rem;
-  border-radius: 7px;
-  backdrop-filter: blur(10px);
-}
-.canvas-toolbar button,
-.delete-last {
-  border: 0;
-  background: transparent;
-  color: #91a097;
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.42rem 0.55rem;
-  border-radius: 4px;
-  font-size: 0.65rem;
-  cursor: pointer;
-}
-.canvas-toolbar button:hover,
-.canvas-toolbar button.active {
-  background: #27342c;
-  color: #fff;
-}
-.canvas-toolbar button.active svg {
-  color: var(--green);
-}
-.toolbar-separator {
-  height: 20px;
-  width: 1px;
-  background: var(--line);
-  margin: 0 0.1rem;
-}
-.canvas-hint {
-  position: absolute;
-  z-index: 2;
-  top: 1.04rem;
-  right: 0.85rem;
-  color: #718078;
-  font: 0.58rem var(--mono);
-  pointer-events: none;
-}
-.calibration-overlay {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  bottom: 3.2rem;
-  transform: translateX(-50%);
-  width: min(22rem, calc(100% - 1.6rem));
-  display: grid;
-  gap: 0.55rem;
-  padding: 0.85rem 0.95rem;
-  background: rgba(12, 17, 14, 0.94);
-  border: 1px solid #2d3831;
-  border-radius: 6px;
-  color: #d5ddd7;
-  font-size: 0.72rem;
-}
-.calibration-overlay label {
-  display: grid;
-  gap: 0.4rem;
-}
-.calibration-input-row {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.calibration-input-row input {
-  flex: 1;
-  min-width: 0;
-}
-.calibration-input-row .unit {
-  color: #7d8d84;
-  font: 0.62rem var(--mono);
-}
-.calibration-actions {
-  display: flex;
-  gap: 0.45rem;
-}
-/*
- * Painted here rather than left to the browser's own button face. Chromium's
- * dark ButtonFace is #6b6b6b, and the overlay's #d5ddd7 text read 3.84:1 on it;
- * Firefox paints #2b2a33, so the ratio depended on the engine. Confirming takes
- * the Simulate button's green and dark text instead.
- */
-.calibration-actions button {
-  border: 1px solid var(--green);
-  border-radius: 5px;
-  padding: 0.4rem 0.7rem;
-  background: var(--green);
-  color: #0a140e;
-  font-weight: 700;
-  cursor: pointer;
-}
-.calibration-actions .ghost {
-  background: transparent;
-  border-color: #2d3831;
-  color: inherit;
-  font-weight: 400;
-}
-.calibration-error {
-  margin: 0;
-  color: var(--red);
-}
-.calibration-note {
-  margin: 0;
-  color: #7d8d84;
-  font-size: 0.6rem;
-}
-.canvas-legend {
-  position: absolute;
-  z-index: 2;
-  left: 0.85rem;
-  bottom: 0.85rem;
-  display: flex;
-  gap: 0.85rem;
-  background: rgba(12, 17, 14, 0.82);
-  border: 1px solid #2d3831;
-  border-radius: 5px;
-  padding: 0.48rem 0.65rem;
-  color: #91a097;
-  font-size: 0.57rem;
-}
-.canvas-legend span {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-/*
- * A short length of the line itself, not a coloured dot. The three modes are
- * red, amber and green -- the axis red-green colour blindness runs along -- so
- * the legend has to show the pattern that tells them apart on the track, and a
- * 7px dot is too small for any pattern to register on.
- */
-.dot {
-  width: 16px;
-  height: 3px;
-  border-radius: 1.5px;
-  display: inline-block;
-}
-.dot.brake {
-  background: repeating-linear-gradient(90deg, var(--red) 0 3px, transparent 3px 5.4px);
-}
-.dot.coast {
-  background: repeating-linear-gradient(90deg, var(--yellow) 0 7px, transparent 7px 10px);
-}
-.dot.throttle {
-  background: var(--green);
-}
-
-.control-hit {
-  fill: transparent;
-  cursor: grab;
-}
-.control-hit:active {
-  cursor: grabbing;
-}
-.control-point {
-  fill: #101512;
-  stroke: #fff;
-  stroke-width: 0.55;
-  pointer-events: none;
-}
-.event-marker {
-  cursor: pointer;
-}
-.event-marker text {
-  fill: #101512;
-  font: 700 1.15px var(--mono);
-  pointer-events: none;
-}
-.selected-kart circle:first-child {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 0.6;
-  filter: drop-shadow(0 0 2px #fff);
-}
-.selected-kart circle:last-child {
-  fill: #fff;
-}
-.delete-last {
-  position: absolute;
-  right: 0.85rem;
-  bottom: 0.78rem;
-  z-index: 2;
-  background: rgba(12, 17, 14, 0.82);
-  border: 1px solid #2d3831;
-}
-.delete-last:hover:not(:disabled) {
-  color: var(--red);
-  border-color: #704139;
-}
-.delete-last:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-.north {
-  position: absolute;
-  right: 1rem;
-  top: 3.3rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: #617067;
-  font: 0.55rem var(--mono);
-  pointer-events: none;
-}
-
 .run-bar {
-  min-height: 64px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem 0.85rem 0.7rem 1rem;
-  background: var(--panel);
+  gap: 0.75rem;
 }
 .run-message {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: #829087;
-  font-size: 0.67rem;
+  align-items: flex-start;
+  gap: 0.45rem;
+  max-width: 30rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
   line-height: 1.35;
 }
-.run-bar.success .run-message svg {
+.run-message svg {
+  flex-shrink: 0;
+  margin-top: 1px;
   color: var(--green);
 }
 .run-bar.error .run-message {
-  color: #e6a099;
+  color: #ffb3aa;
 }
 .run-bar.error .run-message svg {
   color: var(--red);
 }
-.simulate-button {
-  flex-shrink: 0;
+.project-actions {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--green);
-  color: #0a140e;
-  border: 0;
-  padding: 0.67rem 0.92rem;
-  border-radius: 6px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(68, 203, 132, 0.14);
 }
-.simulate-button:hover:not(:disabled) {
-  background: #88efb9;
-  transform: translateY(-1px);
-}
-.simulate-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.project-actions button {
+  padding: 0 0.55rem;
 }
 .spin {
   animation: spin 1s linear infinite;
@@ -839,66 +289,645 @@ main {
   }
 }
 
-/* ---- Lap playback ---------------------------------------------------- */
+/* ---- Workspace --------------------------------------------------------- */
 
+.workspace-grid {
+  display: grid;
+  grid-template-columns: 288px minmax(0, 1fr) 336px;
+  /* The circuit, and under it the forms, beside a map as tall as both. */
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.circuit,
+.control-panel,
+.results-panel {
+  min-width: 0;
+  padding: 1.1rem 1.15rem 1.25rem;
+}
+.circuit {
+  grid-column: 1;
+  grid-row: 1;
+  padding-bottom: 0;
+}
+.control-panel {
+  grid-column: 1;
+  grid-row: 2;
+  padding-top: 0;
+}
+.visual-workspace,
+.results-panel {
+  grid-row: 1 / span 2;
+}
+.visual-workspace {
+  grid-column: 2;
+}
+.results-panel {
+  grid-column: 3;
+}
+/*
+ * The map and the trace fill what is left of the window and stay there, so the
+ * lap is still in view while a long table or an open section scrolls past.
+ */
+.visual-workspace {
+  position: sticky;
+  top: calc(var(--header-height) + 0.6rem);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: calc(100vh - var(--header-height) - 60px - 1.1rem);
+  min-height: 560px;
+  border: solid var(--line);
+  border-width: 0 1px;
+}
+.circuit h2,
+.control-panel h2,
+.results-panel h2,
+.chart-heading h2 {
+  font: 700 1rem/1.3 var(--figures);
+}
+
+/* ---- Track and kart ---------------------------------------------------- */
+
+.issue-list + .panel-section {
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.circuit > h2,
+.panel-section > h2 {
+  margin-bottom: 0.7rem;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.75rem;
+  min-width: 0;
+}
+.field-label {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+.field small {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.field input,
+.field select,
+.point-picker select,
+.calibration-input-row input,
+.take-away textarea,
+.share textarea {
+  appearance: none;
+  width: 100%;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  height: 36px;
+  padding: 0 0.65rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+.field input:hover,
+.field select:hover {
+  border-color: #59635e;
+}
+/* The spin buttons sat on top of the unit. */
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.input-with-unit,
+.select-wrap {
+  position: relative;
+  display: block;
+}
+.input-with-unit input {
+  padding-right: 3.1rem;
+}
+.input-with-unit > span {
+  position: absolute;
+  top: 50%;
+  right: 0.65rem;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+.select-wrap select {
+  padding-right: 2rem;
+}
+.select-wrap svg {
+  position: absolute;
+  right: 0.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.two-columns,
+.point-coordinates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.7rem;
+  align-items: start;
+}
+.track-shape {
+  grid-template-columns: 5.4rem 1fr;
+}
+.track-shape .input-with-unit input {
+  padding-right: 1.9rem;
+}
+.circuit-note,
+.track-attribution,
+.preset-note,
+.background-status {
+  margin: -0.35rem 0 0.75rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.import-tools {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+/* Side by side while both names fit, and one under the other when they do not. */
+.import-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.import-tools-row button {
+  flex: 1 1 40%;
+  padding: 0 0.45rem;
+}
+.background-status {
+  margin: 0.2rem 0 0;
+}
+/* The keyboard route to calibration, beside the image status it belongs to. */
+.keyboard-calibration {
+  display: grid;
+  margin-top: 0.4rem;
+}
+.keyboard-calibration .link-button {
+  justify-self: start;
+}
+.link-button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-height: 34px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary:hover {
+  color: var(--ink);
+}
+details > summary svg {
+  color: var(--ink-3);
+  transition: transform 0.15s;
+}
+details[open] > summary svg {
+  transform: rotate(180deg);
+}
+.point-editor[open],
+.advanced-settings[open] {
+  padding-bottom: 0.25rem;
+}
+.point-editor > .field,
+.advanced-settings > .two-columns {
+  margin-top: 0.4rem;
+}
+.track-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+.point-picker {
+  display: grid;
+  grid-template-columns: 34px auto 1fr 34px;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.6rem 0;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+.point-picker button {
+  padding: 0;
+}
+.point-picker select {
+  height: 34px;
+  min-width: 0;
+}
+.remove-point-button {
+  width: 100%;
+  color: #ff9d93;
+}
+.issue-list p {
+  margin: 0.4rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 4px;
+  background: rgba(255, 209, 102, 0.1);
+  color: #f1dba4;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.issue-list p.error {
+  background: rgba(255, 92, 77, 0.13);
+  color: #ffb3aa;
+}
+.mass-summary {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+.mass-summary strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.advanced-settings {
+  border-top: 1px solid var(--line);
+}
+.point-editor {
+  margin-top: -0.2rem;
+}
+
+/* ---- Map --------------------------------------------------------------- */
+
+.track-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 320px;
+  background: #101413;
+  overflow: hidden;
+  /* The skip link scrolls this to the top of the viewport, where the sticky
+     header would sit over the toolbar holding the first thing Tab reaches. */
+  scroll-margin-top: calc(var(--header-height) + 0.6rem);
+}
+/*
+ * The box leaves room for the heading and the legend, so a fitted track is
+ * never behind them, and what is zoomed past the box still shows.
+ */
+.track-svg {
+  position: absolute;
+  top: 2.9rem;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: calc(100% - 5.8rem);
+  overflow: visible;
+  /* What a finger may do here depends on the tool and the zoom, so the map
+     says it itself. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.canvas-bg {
+  fill: transparent;
+}
+.track-top {
+  position: absolute;
+  z-index: 3;
+  top: 0.8rem;
+  right: 0.8rem;
+  left: 1.1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  pointer-events: none;
+}
+.track-heading {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-top: 0.15rem;
+}
+.track-heading h2 {
+  font: 700 1.25rem/1.2 var(--figures);
+  text-wrap: balance;
+}
+.track-heading p {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.15rem;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+/* Makes way for the tools on screen; the panel still names the track. */
+@media screen {
+  .track-stage.editing .track-heading {
+    display: none;
+  }
+}
+.canvas-toolbar {
+  margin-left: auto;
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.canvas-toolbar button.active {
+  background: var(--raised);
+  color: var(--ink);
+}
+.canvas-toolbar button.active svg {
+  color: var(--green);
+}
+.canvas-toolbar .done {
+  color: var(--green);
+}
+.canvas-hint {
+  max-width: 34rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+.canvas-foot {
+  position: absolute;
+  z-index: 2;
+  right: 0.8rem;
+  bottom: 0.8rem;
+  left: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  pointer-events: none;
+}
+.canvas-legend {
+  display: flex;
+  gap: 1rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+.canvas-legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+/*
+ * A short length of the line itself, not a coloured dot. The three modes are
+ * red, amber and green -- the axis red-green colour blindness runs along -- so
+ * the legend has to show the pattern that tells them apart on the track, and a
+ * 7px dot is too small for any pattern to register on.
+ */
+.dot {
+  width: 22px;
+  height: 4px;
+  display: inline-block;
+}
+.dot.brake {
+  background: repeating-linear-gradient(90deg, var(--red) 0 5px, transparent 5px 8px);
+}
+.dot.coast {
+  background: repeating-linear-gradient(90deg, var(--yellow) 0 9px, transparent 9px 13px);
+}
+.dot.throttle {
+  background: var(--green);
+}
+.scale-bar {
+  padding-bottom: 3px;
+  border: solid var(--ink-3);
+  border-width: 0 1px 1px;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+.watch-lap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--green);
+  color: #08140d;
+  font: 700 0.9375rem/1 var(--figures);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.watch-lap:hover:not(:disabled) {
+  background: #93f2bf;
+}
+
+.road {
+  fill: var(--asphalt);
+}
+.road-edge {
+  fill: none;
+  stroke: #dfe4e0;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.centreline {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.braking-areas path {
+  fill: var(--red);
+  fill-opacity: 0.3;
+}
+.start-line line {
+  stroke: #fff;
+}
+.start-line .start-checks {
+  stroke: #101413;
+}
+.start-arrow {
+  fill: #fff;
+}
+.start-line text {
+  fill: var(--ink-2);
+  font-family: var(--sans);
+}
+.line-casing {
+  fill: none;
+  stroke: #0b0e0d;
+  stroke-linejoin: round;
+}
+/* A line from before the last edit: still there to compare with, not to drive. */
+.racing-line.outdated {
+  opacity: 0.28;
+}
+.brake-gate,
+.corner-leader {
+  stroke: #fff;
+}
+.corner-marker {
+  cursor: pointer;
+}
+.corner-marker circle {
+  fill: #f3f5f2;
+  stroke: #101413;
+}
+.corner-marker text {
+  fill: #101413;
+  font-family: var(--figures);
+  font-weight: 700;
+  pointer-events: none;
+}
+.corner-marker.active circle {
+  fill: var(--red);
+}
+.selected-kart circle:first-child {
+  fill: none;
+  stroke: #fff;
+}
+.selected-kart circle:last-child {
+  fill: #fff;
+}
 .playback-kart .kart-halo {
-  opacity: 0.18;
+  opacity: 0.25;
 }
 .playback-kart path {
-  filter: drop-shadow(0 0 1.4px rgba(0, 0, 0, 0.55));
+  fill: #fff;
+  stroke: #0b0e0d;
 }
+.control-hit {
+  fill: transparent;
+  cursor: grab;
+}
+.control-hit:active {
+  cursor: grabbing;
+}
+.control-point {
+  fill: #101413;
+  stroke: #fff;
+  pointer-events: none;
+}
+.calibration-segment {
+  fill: #61dafb;
+  stroke: #61dafb;
+}
+
+.calibration-overlay {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 4.2rem;
+  transform: translateX(-50%);
+  width: min(22rem, calc(100% - 1.6rem));
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--ink-2);
+}
+.calibration-overlay label {
+  display: grid;
+  gap: 0.4rem;
+}
+.calibration-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.calibration-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+/*
+ * Painted here rather than left to the browser's own button face, whose colour
+ * and so whose contrast depends on the engine.
+ */
+.calibration-actions button {
+  min-height: 34px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--green);
+  border-radius: 4px;
+  background: var(--green);
+  color: #08140d;
+  font-weight: 700;
+  cursor: pointer;
+}
+.calibration-actions .ghost {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: inherit;
+  font-weight: 400;
+}
+.calibration-error {
+  color: #ffb3aa;
+}
+.calibration-note {
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+
+/* ---- Replay ------------------------------------------------------------ */
 
 .playback-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.85rem;
-  padding: 0.7rem 1rem;
-  background: var(--panel-soft);
-  border-top: 1px solid var(--line-soft);
+  gap: 0.6rem 1rem;
+  padding: 0.55rem 1rem 0.55rem 1.1rem;
+  border-top: 1px solid var(--line);
 }
-.playback-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-.playback-bar button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 0.4rem 0.5rem;
-  cursor: pointer;
-  font: 700 0.63rem var(--mono);
-}
-.playback-bar button:hover:not(:disabled) {
-  color: #e6efe9;
-  border-color: #3b4941;
-}
-.playback-toggle {
-  color: #0a140e !important;
-  background: var(--green) !important;
-  border-color: var(--green) !important;
-}
-.playback-toggle:hover {
-  background: #88efb9 !important;
-}
+.playback-controls,
 .playback-rates {
   display: flex;
-  gap: 0.25rem;
-  margin-left: 0.2rem;
+  align-items: center;
+  gap: 0.15rem;
+}
+.playback-bar button {
+  padding: 0 0.6rem;
+}
+.playback-bar .playback-toggle,
+.playback-bar .playback-toggle:hover {
+  background: var(--green);
+  color: #08140d;
 }
 .playback-rates button.active {
   color: var(--green);
-  border-color: var(--green-deep);
-  background: rgba(53, 184, 120, 0.12);
+  font-weight: 700;
 }
-
 .playback-scrub {
-  flex: 1 1 180px;
+  flex: 1 1 160px;
   display: flex;
 }
 .playback-scrub input {
@@ -906,649 +935,1176 @@ main {
   accent-color: var(--green);
   cursor: pointer;
 }
-
-.playback-clock strong {
-  display: block;
-  color: #e6efe9;
-  font: 700 0.86rem var(--mono);
+.playback-clock strong,
+.playback-speed strong {
+  font: 700 1.125rem/1.1 var(--figures);
   font-variant-numeric: tabular-nums;
 }
-.playback-clock strong span {
-  color: var(--muted);
-  font-weight: 400;
+.playback-clock strong {
+  display: block;
+}
+.playback-clock strong span,
+.playback-speed span {
+  color: var(--ink-3);
+  font: 400 0.8125rem var(--sans);
 }
 .playback-clock small {
-  color: var(--muted-soft);
-  font-size: 0.56rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
 }
-
 .playback-telemetry {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  border-left-width: 3px;
+  gap: 0.9rem;
 }
-.playback-telemetry.brake {
-  border-left-color: var(--red);
-}
-.playback-telemetry.coast {
-  border-left-color: var(--yellow);
-}
-.playback-telemetry.throttle {
-  border-left-color: var(--green);
-}
-.playback-speed strong {
-  color: #e6efe9;
-  font: 700 1.05rem var(--mono);
-  font-variant-numeric: tabular-nums;
-}
-.playback-speed span {
-  color: var(--muted);
-  font-size: 0.56rem;
-  margin-left: 0.15rem;
-}
-.playback-pedals {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-.pedal-row {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.pedal-row em {
-  width: 30px;
-  color: var(--muted-soft);
-  font: 500 0.5rem var(--mono);
-  font-style: normal;
-}
-.pedal-track {
-  display: block;
-  width: 54px;
-  height: 4px;
-  border-radius: 2px;
-  background: #222b26;
-  overflow: hidden;
-}
-.pedal {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-}
-.pedal.throttle {
-  background: var(--green);
-}
-.pedal.brake {
-  background: var(--red);
+.playback-speed {
+  min-width: 4.4rem;
 }
 .playback-mode {
-  color: var(--muted);
-  font: 700 0.53rem var(--mono);
-  letter-spacing: 0.06em;
+  min-width: 5.2rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
 }
-.playback-distance {
-  color: var(--muted-soft);
-  font: 0.58rem var(--mono);
+.playback-telemetry.brake .playback-mode {
+  color: #ff8a7e;
+}
+.playback-telemetry.coast .playback-mode {
+  color: var(--yellow);
+}
+.playback-telemetry.throttle .playback-mode {
+  color: var(--green);
+}
+.playback-speed .playback-distance {
+  display: block;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .playback-kart {
-    transition: none;
-  }
-}
-
-.preset-note,
-.track-attribution {
-  margin: -0.35rem 0 0.15rem;
-  color: var(--muted-soft);
-  font-size: 0.56rem;
-  line-height: 1.5;
-}
+/* ---- Speed and pedals -------------------------------------------------- */
 
 .chart-card {
-  background: var(--panel);
-  padding: 1.05rem 1rem 0.85rem;
+  padding: 0.75rem 0.9rem 0.7rem 1.1rem;
+  border-top: 1px solid var(--line);
 }
-.section-heading.compact {
-  margin: 0 0.2rem 0.25rem;
-  align-items: center;
-}
-.section-heading.compact h2 {
-  font-size: 0.9rem;
-}
-.hover-readout {
-  text-align: right;
+.chart-heading {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 1.5rem;
 }
 .hover-readout strong {
-  font: 500 1rem var(--mono);
-  color: #fff;
+  margin-right: 0.6rem;
+  font: 700 1rem/1 var(--figures);
+  font-variant-numeric: tabular-nums;
 }
-.hover-readout span {
-  color: var(--muted);
-  font: 0.55rem var(--mono);
+.hover-readout span,
+.chart-help {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
 }
 .lap-chart {
-  width: 100%;
-  height: auto;
-  max-height: 185px;
   display: block;
-  touch-action: none;
+  width: 100%;
+  height: clamp(168px, 21vh, 230px);
+  /* Across reads the chart, up and down scrolls past it. */
+  touch-action: pan-y;
 }
-.chart-grid {
-  stroke: #2b352f;
-  stroke-width: 1;
-  stroke-dasharray: 3 5;
+.chart-grid line {
+  stroke: var(--line);
 }
 .axis-label {
-  fill: #647068;
-  font: 8px var(--mono);
+  fill: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.speed-area {
-  fill: url('#speed-gradient');
-  fill: rgba(97, 218, 251, 0.06);
+.chart-corner rect {
+  fill: var(--red);
+  fill-opacity: 0.17;
 }
-.speed-line,
-.throttle-line,
-.brake-line {
-  fill: none;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
+.chart-corner line {
+  stroke: var(--red);
+  stroke-opacity: 0.75;
 }
-/*
- * The three traces differed only in stroke colour, and two of them were the
- * green and the red that red-green colour blindness collapses together. Speed
- * stays solid as the reference; the pedals are told apart by pattern as well
- * as hue, so the chart survives being printed, screenshotted in greyscale, or
- * read by the one man in twelve who cannot separate the two.
- */
-.throttle-line {
-  stroke-dasharray: 6 3;
+.chart-corner text {
+  fill: var(--ink-2);
+  font: 700 13px var(--figures);
 }
-.brake-line {
-  stroke-dasharray: 2 2.5;
-  stroke-linecap: round;
+.chart-corner.active rect {
+  fill-opacity: 0.38;
+}
+.chart-corner.active text {
+  fill: #ff8a7e;
 }
 .speed-line {
-  stroke: var(--cyan);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 .throttle-line {
-  stroke: var(--green);
-  opacity: 0.72;
+  fill: var(--green);
 }
 .brake-line {
-  stroke: var(--red);
-  opacity: 0.8;
+  fill: var(--red);
 }
-.chart-cursor {
+.chart-cursor line {
   stroke: #fff;
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
 }
-.cursor-dot {
-  fill: #101512;
+.chart-cursor circle {
+  fill: var(--panel);
   stroke: #fff;
   stroke-width: 2;
 }
-.chart-legend {
+
+/* ---- The lap and the braking table ------------------------------------- */
+
+.lap-time h2 {
+  color: var(--ink-2);
+}
+.lap-figure {
   display: flex;
-  gap: 1rem;
-  margin: 0.25rem 0.25rem 0;
-  color: #859289;
-  font-size: 0.57rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
 }
-.chart-legend span::before {
-  content: '';
-  display: inline-block;
-  width: 12px;
-  height: 2px;
-  margin: 0 0.35rem 0.18rem 0;
-  background: currentColor;
+.lap-figure strong {
+  font: 700 3.5rem/1.05 var(--figures);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
-.speed-key {
-  color: var(--cyan);
+.line-kind {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
 }
-.throttle-key {
-  color: var(--green);
+.line-note {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
 }
-.brake-key {
-  color: var(--red);
-}
-.chart-legend .chart-help {
-  margin-left: auto;
-  color: var(--muted-soft);
-}
-.chart-legend .chart-help::before {
+.kart-line {
   display: none;
 }
-
-.results-panel {
-  min-height: 720px;
-  padding: 1.2rem;
+.lap-time {
+  position: relative;
 }
-.result-title {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  align-items: flex-start;
+.share > button {
+  position: absolute;
+  top: -0.4rem;
+  right: 0;
 }
-.result-title h2 {
-  margin: 0.3rem 0 0;
-  font-size: 1rem;
-}
-.source-badge {
-  border: 1px solid #665d35;
-  color: var(--yellow);
-  border-radius: 999px;
-  padding: 0.3rem 0.5rem;
-  font: 0.53rem var(--mono);
-  white-space: nowrap;
-}
-.source-badge.api {
-  color: var(--green);
-  border-color: #346247;
-}
-.stale-note {
-  background: rgba(255, 209, 102, 0.07);
-  border-left: 2px solid var(--yellow);
+.driven-lap {
   margin-top: 0.8rem;
-  padding: 0.5rem;
-  color: #baa968;
-  font-size: 0.58rem;
-  line-height: 1.4;
-}
-.hero-time {
+  padding-top: 0.7rem;
   border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  margin: 1rem 0;
-  padding: 1.05rem 0;
+}
+.driven-lap h3 {
+  color: var(--ink-2);
+  font: 700 0.875rem/1.3 var(--figures);
+}
+.driven-lap p:not(.line-note) {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.7rem;
+  color: var(--ink-2);
+  font-size: 0.875rem;
 }
-.hero-time span {
-  color: var(--muted);
-  font: 0.55rem var(--mono);
-  letter-spacing: 0.12em;
+.driven-lap strong {
+  color: var(--ink);
+  font: 700 1.75rem/1.2 var(--figures);
+  font-variant-numeric: tabular-nums;
 }
-.hero-time strong {
-  font: 500 clamp(1.9rem, 3vw, 2.65rem)/1.2 var(--mono);
-  letter-spacing: -0.06em;
-  color: #fff;
+/* Grey and not faded: the last lap is still there to be read. */
+.results-panel.outdated :is(.lap-figure strong, .braking-table td) {
+  color: var(--ink-3);
 }
-.hero-time small {
-  color: var(--muted-soft);
-  font: 0.52rem var(--mono);
+.results-panel.outdated .corner-number {
+  background: var(--ink-3);
 }
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.35rem;
-}
-.metric-grid div {
-  padding: 0.55rem 0.38rem;
-  border: 1px solid var(--line-soft);
-  background: #101512;
-  border-radius: 5px;
+.lap-stats {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.8rem;
+  padding: 0.6rem 0;
+  border: solid var(--line);
+  border-width: 1px 0;
 }
-.metric-grid svg {
-  color: var(--green);
+.lap-stats dt {
+  color: var(--ink-3);
+  font-size: 0.75rem;
 }
-.metric-grid span {
-  color: #79877e;
-  font-size: 0.52rem;
+.lap-stats dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.metric-grid strong {
-  font: 500 0.65rem var(--mono);
+.urgent-notes {
+  display: flex;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 4px;
+  background: rgba(255, 209, 102, 0.12);
+  color: #f6dfa6;
+  font-size: 0.8125rem;
+}
+.urgent-notes svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--yellow);
+}
+.urgent-notes p + p {
+  margin-top: 0.4rem;
+}
+.braking {
+  margin-top: 1.1rem;
+}
+.braking-table {
+  width: calc(100% + 1rem);
+  margin: 0.3rem -0.5rem 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.braking-table thead th {
+  padding: 0 0.5rem 0.3rem 0;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-align: right;
+}
+.braking-table tbody tr {
+  position: relative;
+  border-top: 1px solid var(--line);
+}
+.braking-table tbody th {
+  width: 2.6rem;
+  padding: 0 0 0 0.4rem;
+}
+.braking-table td {
+  height: 36px;
+  padding: 0 0.5rem 0 0;
+  font: 600 1.0625rem/1 var(--figures);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
-.selected-readout {
-  background: #18251d;
-  border: 1px solid #31513d;
-  border-radius: 6px;
-  margin: 0.7rem 0;
-  padding: 0.65rem;
-  display: grid;
-  grid-template-columns: 1fr auto;
+.braking-table td.brake {
+  color: #ff8a7e;
 }
-.selected-readout span {
+.braking-table td.throttle {
   color: var(--green);
-  font: 0.52rem var(--mono);
 }
-.selected-readout strong {
-  font: 0.75rem var(--mono);
+.braking-table .unit {
+  color: var(--ink-3);
+  font: 400 0.75rem var(--sans);
 }
-.selected-readout small {
-  color: #7c8d82;
-  grid-column: 1/-1;
-  margin-top: 0.25rem;
-  font-size: 0.55rem;
-}
-.events-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 1.1rem 0 0.45rem;
-}
-.events-heading h3 {
-  margin: 0;
-  font-size: 0.72rem;
-}
-.events-heading span {
-  color: #76837b;
-  font: 0.55rem var(--mono);
-}
-.event-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.28rem;
-}
-.event-list button {
-  width: 100%;
-  text-align: left;
+.braking-table button {
   display: grid;
-  grid-template-columns: 25px 1fr 15px;
-  align-items: center;
-  gap: 0.5rem;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  padding: 0.45rem 0.35rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
 }
-.event-list button:hover,
-.event-list button.selected {
-  background: #19211c;
-  border-color: #2b382f;
-}
-.event-list button > span:nth-child(2) {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.event-list small {
-  color: var(--muted-soft);
-  font: 0.5rem var(--mono);
-}
-.event-list strong {
-  color: #dfe7e1;
-  font-size: 0.61rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.event-list em {
-  color: var(--muted-soft);
-  font: normal 0.51rem var(--mono);
-}
-.event-list svg {
-  color: #506057;
-}
-.event-index {
-  width: 23px;
-  height: 23px;
+/* The same white disc the map and the chart number their corners with. */
+.corner-number {
   display: grid;
+  flex: none;
   place-items: center;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  font: 600 0.56rem var(--mono);
-  /* Darkened from #3b2a28, which left the red at 4.45:1. The red itself is the
-     brake colour throughout the app, so the surface moves rather than it. */
-  background: #2e211f;
-  color: var(--red);
+  background: #f3f5f2;
+  color: #101413;
+  font: 700 0.8125rem/1 var(--figures);
 }
-.event-index.apex {
-  color: var(--cyan);
-  background: #1c3540;
-}
-.event-index.throttle {
-  color: var(--green);
-  background: #1c3829;
-}
-.warnings {
-  margin-top: 1rem;
-  border-top: 1px solid var(--line-soft);
-  padding-top: 0.75rem;
-}
-.warnings summary {
-  color: #b0a270;
-}
-.warnings p {
-  color: var(--muted-soft);
-  font-size: 0.57rem;
-  line-height: 1.5;
-  margin: 0.55rem 0;
-}
-.empty-results {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  justify-content: center;
-  color: #78857d;
-}
-.empty-results h2 {
-  font-size: 0.9rem;
-  color: #c8d1cb;
-  margin: 0.9rem 0 0.3rem;
-}
-.empty-results p {
-  max-width: 180px;
-  font-size: 0.65rem;
-  line-height: 1.5;
-}
-.empty-orbit {
-  width: 62px;
-  height: 62px;
-  display: grid;
-  place-items: center;
-  border: 1px solid #344038;
-  border-radius: 50%;
-  position: relative;
-  color: var(--green);
-}
-.empty-orbit::after {
+.braking-table button::after {
   content: '';
   position: absolute;
-  inset: -8px;
-  border: 1px dashed #2d3731;
-  border-radius: 50%;
+  inset: 0;
+}
+.braking-table button:focus-visible {
+  outline: 0;
+}
+.braking-table button:focus-visible::after {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.braking-table tbody tr:hover,
+.braking-table tbody tr.active {
+  background: var(--raised);
+}
+.braking-table tr.active .corner-number {
+  background: var(--red);
+}
+/* Only on paper: room to write down where you really braked. */
+.braking-table .own-notes {
+  display: none;
+}
+.table-note {
+  margin-top: 0.55rem;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+.take-away-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.copy-failed {
+  margin: 0.6rem 0 0.4rem;
+  color: #ffb3aa;
+  font-size: 0.8125rem;
+}
+.take-away textarea,
+.share textarea {
+  height: auto;
+  padding: 0.6rem 0.65rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+.assumptions {
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.assumptions ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.05rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.assumptions li + li {
+  margin-top: 0.4rem;
+}
+.print-note {
+  display: none;
+}
+.empty-results p {
+  margin-top: 0.3rem;
+  color: var(--ink-2);
 }
 
 footer {
-  max-width: 1840px;
-  margin: auto;
-  padding: 1.25rem clamp(1rem, 2.6vw, 2.4rem) 2rem;
   display: flex;
   justify-content: space-between;
-  align-items: center;
   gap: 1rem;
-  color: var(--muted-soft);
-  font-size: 0.57rem;
+  max-width: 1920px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 1.5rem;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
 }
 footer a {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: #7f9085;
-  text-decoration: none;
+  color: var(--ink-2);
+  text-underline-offset: 2px;
+}
+
+/* ---- Narrower windows -------------------------------------------------- */
+
+@media (min-width: 1700px) {
+  .workspace-grid {
+    grid-template-columns: 312px minmax(0, 1fr) 384px;
+  }
+  .lap-figure strong {
+    font-size: 4.5rem;
+  }
+}
+
+@media (max-width: 1280px) {
+  .lead-text p {
+    flex-basis: 100%;
+  }
 }
 
 @media (max-width: 1180px) {
   .workspace-grid {
-    grid-template-columns: 280px minmax(480px, 1fr);
+    grid-template-columns: 272px minmax(0, 1fr);
   }
+  /*
+   * There is no spare corner of the map here to put the name, the tools and the
+   * legend on, so they get rows of their own and the numbers stay clear of them.
+   */
+  .track-stage {
+    display: flex;
+    flex-direction: column;
+  }
+  .track-top,
+  .canvas-foot {
+    position: relative;
+    flex: none;
+    inset: auto;
+  }
+  .track-top {
+    padding: 0.8rem 0.8rem 0.2rem 1.1rem;
+  }
+  .canvas-foot {
+    padding: 0.2rem 0.8rem 0.8rem 1.1rem;
+  }
+  .track-svg {
+    position: static;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    /* A zoomed map would run on under the words above and below it. */
+    overflow: hidden;
+  }
+  .visual-workspace {
+    border-right: 0;
+  }
+  /* Under both columns, which take the two rows above. */
   .results-panel {
     grid-column: 1 / -1;
-    min-height: 0;
+    grid-row: 3;
     display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: 0 1.2rem;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 0 2rem;
+    border-top: 1px solid var(--line);
   }
-  .result-title,
-  .stale-note,
-  .hero-time,
-  .metric-grid,
-  .selected-readout {
-    grid-column: 1;
-  }
-  .events-heading,
-  .event-list,
-  .warnings {
+  .results-panel > .braking {
     grid-column: 2;
+    grid-row: 1 / span 4;
+    margin-top: 0;
   }
-  .events-heading {
-    grid-row: 1;
-  }
-  .event-list {
-    grid-row: 2 / span 4;
-    align-self: start;
-  }
-  .warnings {
-    align-self: end;
+  .results-panel > :not(.braking) {
+    grid-column: 1;
   }
 }
 
-@media (max-width: 820px) {
+/* ---- Phones ------------------------------------------------------------- */
+
+/*
+ * One column: the circuit, its map, the lap time, the braking table, the chart,
+ * and the forms closed at the end. `usePhone` holds the same query, and puts
+ * the document in the same order.
+ *
+ * Nothing is smaller than 12 px, and nothing to press is lower than 44 px.
+ */
+@media screen and (max-width: 820px), screen and (max-height: 500px) and (pointer: coarse) {
   :root {
-    --header-height: 60px;
+    --header-height: 52px;
+    --side: 0.9rem;
   }
+  .app-shell :is(button, summary, input[type='range'], header a, footer a) {
+    min-height: 44px;
+  }
+  /* Safari zooms the page into any field with text smaller than this. */
+  .field input,
+  .field select,
+  .point-picker select,
+  .calibration-input-row input {
+    height: 44px;
+    font-size: 1rem;
+  }
+
   .app-header {
-    padding: 0 0.8rem;
-  }
-  .header-status {
-    display: none;
-  }
-  .header-actions button span {
-    display: none;
-  }
-  main {
-    padding: 0 0.65rem 1rem;
-  }
-  .intro-bar {
-    min-height: 105px;
-  }
-  .intro-bar p {
-    max-width: 470px;
-  }
-  .workspace-grid {
-    grid-template-columns: 1fr;
-  }
-  .control-panel {
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .panel-section {
+    position: static;
+    gap: 0;
+    padding: 0 0.3rem 0 var(--side);
     border-bottom: 0;
   }
-  .panel-section:first-child {
-    border-right: 1px solid var(--line);
-  }
-  .visual-workspace,
-  .results-panel {
-    grid-column: 1;
-  }
-  .track-stage {
-    height: min(72vw, 560px);
-    min-height: 390px;
-  }
-  .results-panel {
-    display: block;
-    min-height: 0;
-  }
-  .event-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  footer {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-@media (max-width: 560px) {
-  .brand small,
+  .header-status,
   .desktop-only,
-  .canvas-hint {
+  .brand small {
     display: none;
   }
-  .intro-bar {
-    padding: 0.8rem 0.2rem;
-    min-height: 96px;
-  }
-  .intro-bar p {
-    font-size: 0.68rem;
-  }
-  .project-actions {
-    align-self: flex-end;
-  }
-  .control-panel {
-    display: block;
-  }
-  .panel-section:first-child {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .track-stage {
-    height: 105vw;
-    min-height: 360px;
-    max-height: 490px;
-  }
-  .canvas-toolbar button {
-    padding: 0.45rem;
-  }
-  .delete-last {
-    font-size: 0;
-  }
-  .delete-last svg {
-    width: 16px;
-  }
-  .canvas-legend {
+  /* Whatever the font, the name gives way before the page grows wider than the phone. */
+  .brand {
     gap: 0.5rem;
+    min-width: 0;
+  }
+  .brand > span:last-child {
+    min-width: 0;
+  }
+  .brand strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .header-actions {
+    flex: none;
+  }
+  .header-actions button,
+  .header-actions .language-switch button,
+  .header-actions a {
+    min-width: 44px;
+    padding: 0 0.5rem;
+  }
+  .language-switch {
+    margin: 0;
+  }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  /* Out of the way of the message, which sticks to the top of the whole page. */
+  .lead {
+    display: contents;
+  }
+  .lead-text,
+  .run-bar.quiet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .run-bar {
-    align-items: stretch;
+    position: sticky;
+    z-index: 20;
+    top: 0;
+    min-height: 44px;
+    padding: 0.5rem var(--side);
+    background: var(--raised);
+  }
+  .run-bar.error {
+    background: #33201d;
+  }
+  .run-message {
+    flex: 1;
+    max-width: none;
+  }
+  .dismiss {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    margin: -0.5rem -0.6rem -0.5rem 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  /*
+   * The lap time is off the screen while a form is filled in, so it is said
+   * here. Over the page and not in it: coming and going with the focus, it
+   * would move whatever is being tapped out from under the finger.
+   */
+  main:has(.control-panel :is(input, select):focus) .run-bar.quiet {
+    position: fixed;
+    right: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .workspace-grid {
+    display: flex;
     flex-direction: column;
+    align-items: stretch;
+    border: 0;
+    border-radius: 0;
   }
-  .simulate-button {
-    justify-content: center;
+  .circuit {
+    padding: 0;
+    background: var(--bg);
   }
-  .playback-bar {
+  .circuit > h2,
+  .circuit .field-label,
+  .fit-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* The name of the circuit is the title of the map, and what changes it. */
+  .circuit .field {
+    margin: 0;
+  }
+  .circuit .select-wrap {
+    display: flex;
+    align-items: center;
+    min-height: 50px;
+    padding: 0.3rem 3rem 0.4rem var(--side);
+  }
+  .circuit .select-wrap:focus-within {
+    outline: 2px solid var(--green);
+    outline-offset: -2px;
+  }
+  .circuit-name {
+    font: 700 1.1875rem/1.2 var(--figures);
+    text-wrap: balance;
+  }
+  .circuit .field select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .circuit .select-wrap svg {
+    right: var(--side);
+    width: 20px;
+    height: 20px;
+    color: var(--ink-2);
+  }
+  /* The map has its own, in one line. */
+  .circuit .track-attribution {
+    display: none;
+  }
+  /* Part of the title, for the one circuit that has something to say. */
+  .circuit-note {
+    margin: 0;
+    padding: 0 3rem 0.7rem var(--side);
+  }
+
+  /* Its children take their places in the column, the chart after the table. */
+  .visual-workspace {
+    display: contents;
+  }
+  .playback-bar,
+  .results-panel {
+    order: 1;
+  }
+  .chart-card {
+    order: 2;
+  }
+  .control-panel {
+    order: 3;
+  }
+  /* As tall as leaves the lap time on the first screen, under the browser's own bars. */
+  .track-stage {
+    flex: none;
+    height: clamp(280px, calc(100vh - 224px), 112vw);
+    height: clamp(280px, calc(100svh - 224px), 112vw);
+    min-height: 0;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 0;
+  }
+  .track-stage.editing {
+    height: clamp(420px, calc(100svh - 60px), 135vw);
+  }
+  .track-top {
+    align-items: center;
+    padding: 0.35rem 0.4rem 0 var(--side);
+  }
+  .track-heading {
+    padding: 0;
+  }
+  .track-heading h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .track-heading p {
+    margin: 0;
+  }
+  .canvas-toolbar {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .canvas-toolbar .fit {
+    min-width: 44px;
+  }
+  /* The one way back to a page that scrolls under the finger. */
+  .canvas-toolbar .fit.closer {
+    background: var(--raised);
+    color: var(--green);
+  }
+  .map-credit {
+    padding: 0 var(--side);
+    overflow: hidden;
+    color: var(--ink-3);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .canvas-foot {
+    min-height: 60px;
     gap: 0.6rem;
+    padding: 0.3rem 0.6rem 0.6rem var(--side);
   }
-  .playback-clock,
-  .playback-telemetry {
-    flex: 1 1 100%;
+  .canvas-legend {
+    flex-wrap: wrap;
+    gap: 0.2rem 0.7rem;
+    font-size: 0.75rem;
   }
-  .playback-telemetry {
+  /* Two dashes of each pattern, which is as short as it can be and still show. */
+  .canvas-legend .dot.brake {
+    width: 13px;
+  }
+  .canvas-legend .dot.coast {
+    width: 22px;
+  }
+  .canvas-legend .dot.throttle {
+    width: 16px;
+  }
+  .scale-bar {
+    display: none;
+  }
+  .canvas-foot button:not(.watch-lap) {
+    flex: none;
+    min-width: 44px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-2);
+    pointer-events: auto;
+  }
+  .editing .watch-lap {
+    display: none;
+  }
+  .watch-lap {
+    flex: none;
+    padding: 0 0.8rem;
+  }
+  .map-readout {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    line-height: 1.3;
+  }
+  .map-readout strong,
+  .map-readout small {
+    display: block;
+  }
+  .map-readout strong {
+    font: 700 1.125rem/1.2 var(--figures);
+  }
+  .map-readout strong.brake {
+    color: #ff8a7e;
+  }
+  .map-readout small {
+    color: var(--ink-2);
+    font-size: 0.75rem;
+    text-wrap: balance;
+  }
+
+  .results-panel {
+    display: block;
+    padding: 0.8rem var(--side) 1rem;
+    border-top: 1px solid var(--line);
+  }
+  .results-panel > .braking {
+    margin-top: 1.1rem;
+  }
+  .lap-figure strong {
+    font-size: 3.25rem;
+  }
+  .kart-jump {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    margin-top: 0.3rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .kart-jump span:last-child,
+  .link-button {
+    color: var(--green);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .lap-stats {
+    margin-top: 0.4rem;
+  }
+  .braking-table td {
+    height: 44px;
+  }
+  .braking-table button {
+    width: 44px;
+  }
+  .braking-table tbody th {
+    padding: 0;
+  }
+
+  .chart-card {
+    padding: 0.9rem 0.6rem 0.8rem 0.4rem;
+  }
+  .chart-heading {
+    flex-wrap: wrap;
+    padding: 0 0.5rem;
   }
   .chart-help {
     display: none;
   }
-  .event-list {
-    grid-template-columns: 1fr;
+  .lap-chart {
+    height: 200px;
   }
-  .results-panel {
-    padding: 1rem;
+
+  .control-panel {
+    padding: 0;
   }
-  footer span:nth-child(2) {
-    max-width: 300px;
+  .issue-list + .panel-section {
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
-  .header-actions {
+  .issue-list:not(:empty) {
+    padding: 0 var(--side) 0.8rem;
+  }
+  .control-panel h2.form-heading {
+    margin: 0;
+    border-top: 1px solid var(--line);
+  }
+  .form-heading button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    min-height: 60px;
+    padding: 0.5rem var(--side);
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .form-heading button:focus-visible {
+    outline-offset: -2px;
+  }
+  .form-heading small {
+    display: block;
+    color: var(--ink-3);
+    font: 400 0.8125rem/1.4 var(--sans);
+  }
+  .form-heading svg {
+    flex: none;
+    color: var(--ink-3);
+    transition: transform 0.15s;
+  }
+  .form-heading button[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .panel-section > div {
+    padding: 0.2rem var(--side) 1.2rem;
+  }
+  .project-file {
+    display: grid;
+    gap: 0.35rem;
+    margin-top: 0.8rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+  }
+  .link-button {
+    display: inline-flex;
+    min-width: 44px;
+    align-items: center;
+    justify-self: start;
+  }
+  .point-picker {
+    grid-template-columns: 44px auto 1fr 44px;
+  }
+
+  .playback-bar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.1rem 0.8rem;
+    padding: 0.5rem var(--side) 0.7rem;
+  }
+  .playback-bar button {
+    min-width: 44px;
+  }
+  .playback-clock small {
+    display: block;
+    text-wrap: balance;
+  }
+  .playback-clock {
+    grid-row: 1;
+    grid-column: 2;
+    text-align: right;
+  }
+  .playback-scrub,
+  .playback-telemetry {
+    grid-column: 1 / -1;
+  }
+  .playback-telemetry {
+    justify-content: space-between;
+  }
+  .playback-speed {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+  .playback-speed .playback-distance {
+    margin-left: 0.6rem;
+  }
+
+  footer {
+    flex-direction: column;
     gap: 0;
+    padding: 1rem var(--side) 1.5rem;
+    border-top: 1px solid var(--line);
+  }
+  footer a {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* A phone on its side: the map gets the height, and its words the spare corners. */
+@media screen and (max-height: 500px) and (min-width: 560px) and (pointer: coarse) {
+  .track-stage,
+  .track-stage.editing {
+    display: block;
+    height: max(250px, calc(100svh - 104px));
+  }
+  .track-svg {
+    position: absolute;
+    top: 0;
+    height: 100%;
+  }
+  .track-top,
+  .canvas-foot,
+  .map-credit {
+    position: absolute;
+  }
+  .track-top {
+    inset: 0 0 auto;
+  }
+  .canvas-foot {
+    inset: auto 0 0;
+  }
+  .map-credit {
+    top: 2.8rem;
+    left: 0;
+    max-width: 13rem;
+    white-space: normal;
+  }
+  .canvas-legend {
+    flex-direction: column;
+  }
+}
+
+/* ---- Paper ------------------------------------------------------------- */
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  :root,
+  body,
+  .workspace-grid,
+  .track-stage {
+    background: #fff;
+    color: #000;
+    color-scheme: light;
+  }
+  .app-header,
+  .lead,
+  .control-panel,
+  .canvas-toolbar,
+  .canvas-hint,
+  .calibration-overlay,
+  .watch-lap,
+  .playback-bar,
+  .chart-card,
+  .take-away,
+  .share,
+  .driven-lap,
+  .kart-jump,
+  .map-credit,
+  .map-readout,
+  .circuit,
+  .assumptions,
+  .playback-kart,
+  .selected-kart,
+  .control-point,
+  footer,
+  .skip-link {
+    display: none !important;
+  }
+  main,
+  .results-panel {
+    padding: 0;
+  }
+  .workspace-grid,
+  .results-panel {
+    display: block;
+    border: 0;
+  }
+  .visual-workspace {
+    position: static;
+    display: block;
+    height: auto;
+    min-height: 0;
+    border: 0;
+  }
+  .track-stage {
+    height: 110mm;
+    min-height: 0;
+  }
+  .track-top {
+    position: static;
+    padding: 0;
+  }
+  .track-heading {
+    padding: 0;
+  }
+  .track-heading h2 {
+    font-size: 18pt;
+  }
+  .track-heading p,
+  .canvas-legend,
+  .scale-bar,
+  .lap-time h2,
+  .line-kind,
+  .line-note,
+  .table-note,
+  .lap-stats dt,
+  .braking-table thead th,
+  .braking-table .unit {
+    color: #444;
+  }
+  .track-svg {
+    position: static;
+    height: 91mm;
+  }
+  /* A lap of sixteen corners or more takes the room for its rows from the map. */
+  .workspace-grid:has(.braking-table tbody tr:nth-child(16)) .track-stage {
+    height: 98mm;
+  }
+  .workspace-grid:has(.braking-table tbody tr:nth-child(16)) .track-svg {
+    height: 79mm;
+  }
+  .canvas-foot {
+    left: 0;
+    bottom: 0;
+    padding: 0;
+  }
+  .road {
+    fill: #e4e6e4;
+  }
+  .road-edge {
+    stroke: #333;
+  }
+  .line-casing {
+    stroke: #fff;
+  }
+  .racing-line polyline[stroke='#6ee7a8'] {
+    stroke: #16844a;
+  }
+  .corner-leader {
+    stroke: #000;
+  }
+  .racing-line polyline[stroke='#ff5c4d'],
+  .brake-gate {
+    stroke: #c81e0f;
+  }
+  .racing-line polyline[stroke='#ffd166'] {
+    stroke: #a86f00;
+  }
+  .corner-marker circle,
+  .corner-marker.active circle,
+  .corner-number,
+  .braking-table tr.active .corner-number {
+    fill: #000;
+    background: #000;
+    color: #fff;
+  }
+  .corner-marker text {
+    fill: #fff;
+  }
+  .start-line line {
+    stroke: #000;
+  }
+  .start-arrow,
+  .start-line text {
+    fill: #000;
+  }
+  .start-line .start-checks {
+    stroke: #fff;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .lap-time {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 8mm;
+    align-items: end;
+    margin-top: 4mm;
+  }
+  .results-panel:not(.outdated) .lap-time h2,
+  .line-note {
+    display: none;
+  }
+  .lap-figure strong {
+    font-size: 30pt;
+  }
+  .kart-line {
+    display: block;
+    grid-column: 1;
+  }
+  .lap-stats {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin: 0;
+    border: 0;
+  }
+  .results-panel > .braking {
+    margin-top: 4mm;
+  }
+  .braking-table {
+    width: 100%;
+    margin: 0;
+  }
+  .braking-table tbody tr {
+    border-color: #bbb;
+  }
+  .braking-table tbody tr,
+  .braking-table tbody tr.active {
+    background: none;
+  }
+  .braking-table td {
+    height: 6.4mm;
+    font-size: 12pt;
+  }
+  .corner-number {
+    width: 19px;
+    height: 19px;
+  }
+  .braking-table .own-notes {
+    display: table-cell;
+    width: 45%;
+    padding-left: 8mm;
+    text-align: left;
+  }
+  .dot.brake {
+    background: repeating-linear-gradient(90deg, #c81e0f 0 5px, transparent 5px 8px);
+  }
+  .dot.coast {
+    background: repeating-linear-gradient(90deg, #a86f00 0 9px, transparent 9px 13px);
+  }
+  .dot.throttle {
+    background: #16844a;
+  }
+  .braking-table td.brake {
+    color: #b3190b;
+  }
+  .braking-table td.throttle {
+    color: #0f6b3a;
+  }
+  .urgent-notes {
+    background: none;
+    border: 1px solid #a86f00;
+    color: #000;
+  }
+  .print-note {
+    display: block;
+    margin-top: 3mm;
+    color: #444;
+    font-size: 8.5pt;
   }
 }
 

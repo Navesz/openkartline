@@ -30,38 +30,35 @@ describe('a solved lap follows the language toggle', () => {
   it('translates event labels that were computed in the other locale', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(screen.getByRole('button', { name: /recalculate lap|simulate again/i }))
-    expect(document.body.textContent).toMatch(/Brake at|Throttle at|Apex ·/)
+    expect(document.body.textContent).toMatch(/Brake at.*Throttle at/)
 
     await user.click(screen.getByRole('button', { name: /^PT$/ }))
 
     const body = document.body.textContent ?? ''
-    expect(body).toMatch(/Frear em|Acelerar em|Ápice ·/)
+    expect(body).toMatch(/Freie em.*Acelere em/)
     expect(body).not.toMatch(/Brake at|Throttle at/)
   })
 
   it('translates the result notes too', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(screen.getByRole('button', { name: /recalculate lap|simulate again/i }))
     await user.click(screen.getByRole('button', { name: /^PT$/ }))
 
     const body = document.body.textContent ?? ''
-    expect(body).toMatch(/Estimativa do motor físico MVP/)
-    expect(body).not.toMatch(/MVP physics-engine estimate/)
+    expect(body).toMatch(/Uma estimativa de um modelo simplificado/)
+    expect(body).not.toMatch(/An estimate from a simplified model/)
   })
 
   it('translates the run-bar status written before the switch', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(screen.getByRole('button', { name: /recalculate lap|simulate again/i }))
-    expect(document.body.textContent).toMatch(/Solved locally|computed locally/i)
+    expect(document.querySelector('.run-message')?.textContent).toMatch(/solved in your browser/i)
 
     await user.click(screen.getByRole('button', { name: /^PT$/ }))
 
     const runBar = document.querySelector('.run-message')?.textContent ?? ''
-    expect(runBar).toMatch(/localmente|navegador/i)
-    expect(runBar).not.toMatch(/Solved|locally/i)
+    expect(runBar).toMatch(/calculada no seu navegador/i)
+    expect(runBar).not.toMatch(/solved|browser/i)
   })
 
   it('translates an import failure written before the switch', async () => {

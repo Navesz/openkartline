@@ -9,6 +9,11 @@ export const imports = defineMessages({
     en: 'Line {line} of the CSV does not contain a numeric "lat,lon".',
     'pt-BR': 'Linha {line} do CSV não contém "lat,lon" numérico.',
   },
+  'imports.csvColumns': {
+    en: 'The CSV does not say which columns hold the position. Give it a first line of names with "lat" and "lon" in it, and "time" if it has one.',
+    'pt-BR':
+      'O CSV não diz quais colunas têm a posição. Coloque uma primeira linha com os nomes, entre eles "lat" e "lon", e "time" se houver.',
+  },
   'imports.tooManyPoints': {
     en: '{source} exceeds the limit of {limit} points.',
     'pt-BR': 'O {source} excede o limite de {limit} pontos.',
@@ -22,8 +27,30 @@ export const imports = defineMessages({
     'pt-BR': 'O trajeto tem {length} m — curto demais para uma pista.',
   },
   'imports.trackTooLong': {
-    en: 'The track log is {length} km — longer than expected for karting.',
-    'pt-BR': 'O trajeto tem {length} km — acima do esperado para kart.',
+    en: 'The track log is {length} km long, and no repeated lap was found in it. If it holds several laps, cut one out and import that.',
+    'pt-BR':
+      'O trajeto tem {length} km e nenhuma volta repetida foi encontrada nele. Se ele tiver várias voltas, recorte uma e importe só ela.',
+  },
+  'imports.noFullLap': {
+    en: 'There is no full lap in this file: it ends {gap} m from where it starts. Record from one crossing of the start line to the next, or longer.',
+    'pt-BR':
+      'Não há uma volta completa neste arquivo: ele termina a {gap} m de onde começa. Grave de uma passagem pela linha de largada até a seguinte, ou mais.',
+  },
+  'imports.noLoop': {
+    en: 'There is no lap in this file: the trace never goes round a circuit. A drive along the pit lane looks like this.',
+    'pt-BR':
+      'Não há uma volta neste arquivo: o trajeto não contorna uma pista. Uma passagem pelos boxes fica assim.',
+  },
+  'imports.severalLaps': {
+    en: 'This file seems to contain several laps, but they could not be told apart. Cut one lap out of it and import that.',
+    'pt-BR':
+      'Este arquivo parece conter várias voltas, mas não foi possível separá-las. Recorte uma volta e importe só ela.',
+  },
+  // Bad reception, or a track with a bridge: from the file they look the same.
+  'imports.lapCrosses': {
+    en: 'There are laps in this file, but their path crosses over itself, so no lap can be solved on it. Most often the positions jump around too much. A track with a bridge looks like this too.',
+    'pt-BR':
+      'Há voltas neste arquivo, mas o caminho cruza sobre si mesmo, então não dá para calcular uma volta nele. Quase sempre são posições que pulam demais. Uma pista com viaduto também fica assim.',
   },
   'imports.simplifiedTooFewPoints': {
     en: 'The simplified track log has fewer than 4 points; record a complete lap.',

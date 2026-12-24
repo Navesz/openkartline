@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
+import { lapCorners } from '../domain/corners'
 import { DEFAULT_KART, PRESETS } from '../domain/presets'
 import { simulateInBrowser } from '../domain/simulator'
 import type { Point } from '../domain/types'
 import { INPUT_LIMITS } from '../domain/validation'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useI18n } from '../i18n/context'
+import { stubPhone } from '../test/phone'
 import { TrackCanvas, type EditorTool } from './TrackCanvas'
 
 /*
@@ -31,6 +33,8 @@ describe('TrackCanvas', () => {
       <TrackCanvas
         track={PRESETS.oval}
         result={null}
+        corners={[]}
+        lineFits
         selectedSample={null}
         tool="add"
         fitRequest={0}
@@ -72,6 +76,8 @@ describe('TrackCanvas', () => {
       <TrackCanvas
         track={PRESETS.oval}
         result={null}
+        corners={[]}
+        lineFits
         selectedSample={null}
         tool="edit"
         fitRequest={0}
@@ -112,6 +118,8 @@ function renderEditor(onPointsChange: Mock<(points: Point[], checkpoint?: boolea
     <TrackCanvas
       track={PRESETS.oval}
       result={null}
+      corners={[]}
+      lineFits
       selectedSample={null}
       tool="edit"
       fitRequest={0}
@@ -220,6 +228,8 @@ function canvasProps(overrides: Partial<CanvasProps> = {}): CanvasProps {
   return {
     track: PRESETS.oval,
     result: null,
+    corners: [],
+    lineFits: true,
     selectedSample: null,
     tool: 'edit',
     fitRequest: 0,
@@ -341,7 +351,7 @@ describe('TrackCanvas tools', () => {
   })
 
   it('leaves the track alone when the same click lands under another tool', () => {
-    for (const tool of ['edit', 'pan', 'calibrate'] as EditorTool[]) {
+    for (const tool of ['edit', 'view', 'calibrate'] as EditorTool[]) {
       const onPointsChange: Mock<(points: Point[], checkpoint?: boolean) => void> = vi.fn()
       const view = mountCanvas(canvasProps({ tool, onPointsChange }))
 
@@ -376,19 +386,20 @@ describe('TrackCanvas tools', () => {
     })
 
     expect(onPointsChange).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: /point/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /add point/i })).toBeDisabled()
   })
 
-  it('selects the event marker under an add-tool click instead of adding there', () => {
-    // The markers sit on top of the surface, and clicking one is how a driver
-    // jumps to that corner. Without the `.event-marker` guard the add tool
+  it('selects the corner under an add-tool click instead of adding there', () => {
+    // The numbers sit on top of the surface, and clicking one is how a driver
+    // jumps to that corner. Without the `.corner-marker` guard the add tool
     // would drop a control point onto the lap every time they did.
     const result = simulateInBrowser({
       track: PRESETS.technical,
       kart: DEFAULT_KART,
       settings: { safetyMarginM: 0.55, sampleCount: 200 },
     })
-    expect(result.events.length).toBeGreaterThan(0)
+    const corners = lapCorners(result.samples)
+    expect(corners.length).toBeGreaterThan(0)
     const onPointsChange: Mock<(points: Point[], checkpoint?: boolean) => void> = vi.fn()
     const onSelectedSample: Mock<(index: number | null) => void> = vi.fn()
     const { container } = mountCanvas(
@@ -396,19 +407,20 @@ describe('TrackCanvas tools', () => {
         tool: 'add',
         track: PRESETS.technical,
         result,
+        corners,
         onPointsChange,
         onSelectedSample,
       }),
     )
 
-    const marker = container.querySelector('.event-marker')!
+    const marker = container.querySelector('.corner-marker')!
     // On the circle, not on the group: the guard has to walk up the ancestors,
     // which is why it is `closest` and not `matches`.
     fireEvent.pointerDown(marker.querySelector('circle')!, { clientX: 400, clientY: 400, button: 0 })
     fireEvent.click(marker)
 
     expect(onPointsChange).not.toHaveBeenCalled()
-    expect(onSelectedSample).toHaveBeenCalledWith(result.events[0].sampleIndex)
+    expect(onSelectedSample).toHaveBeenCalledWith(corners[0].startIndex)
   })
 
   it('drags the grabbed point to the pointer, and moves nothing else', () => {
@@ -421,7 +433,7 @@ describe('TrackCanvas tools', () => {
     const { svg, container } = mountCanvas(canvasProps({ tool: 'edit', onPointsChange }))
     const handles = container.querySelectorAll('.control-hit')
 
-    fireEvent.pointerDown(handles[0], { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerDown(handles[0], { pointerId: 1, clientX: 191, clientY: 248 })
     fireEvent.pointerMove(svg, { pointerId: 1, clientX: 600, clientY: 100 })
 
     const next = onPointsChange.mock.calls.at(-1)![0]
@@ -438,7 +450,7 @@ describe('TrackCanvas tools', () => {
     expect(edit.container.querySelectorAll('.control-hit')).toHaveLength(PRESETS.oval.centerline.length)
     edit.unmount()
 
-    for (const tool of ['add', 'pan', 'calibrate'] as EditorTool[]) {
+    for (const tool of ['add', 'view', 'calibrate'] as EditorTool[]) {
       const view = renderCanvas(<TrackCanvas {...canvasProps({ tool })} />)
       expect(view.container.querySelectorAll('.control-hit')).toHaveLength(0)
       view.unmount()
@@ -484,8 +496,48 @@ describe('TrackCanvas tools', () => {
     expect(screen.getByRole('button', { name: /remove last/i })).toBeEnabled()
   })
 
+  it('opens on the lap alone, and turns the handles on when asked', () => {
+    // Volta Redonda carries 76 handles. Shown from the start they buried the
+    // line, which is the one thing a visitor came to see.
+    const onToolChange: Mock<(tool: EditorTool) => void> = vi.fn()
+    const view = mountCanvas(canvasProps({ tool: 'view', onToolChange }))
+    expect(view.container.querySelectorAll('.control-point')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /add point/i })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /^edit track$/i }))
+    expect(onToolChange).toHaveBeenCalledWith('edit')
+
+    view.update({ tool: 'edit' })
+    expect(view.container.querySelectorAll('.control-point')).toHaveLength(PRESETS.oval.centerline.length)
+    fireEvent.click(screen.getByRole('button', { name: /^done$/i }))
+    expect(onToolChange).toHaveBeenLastCalledWith('view')
+  })
+
+  it('leaves a press on a corner number to become a click', () => {
+    // Panning captures the pointer, and a captured pointer clicks on whatever
+    // captured it: the number under it would never hear about the click.
+    const result = simulateInBrowser({
+      track: PRESETS.technical,
+      kart: DEFAULT_KART,
+      settings: { safetyMarginM: 0.15, sampleCount: 160 },
+    })
+    const { svg, container } = mountCanvas(
+      canvasProps({ tool: 'view', track: PRESETS.technical, result, corners: lapCorners(result.samples) }),
+    )
+    const before = readViewBox(svg)
+    fireEvent.pointerDown(container.querySelector('.corner-marker circle')!, {
+      pointerId: 3,
+      clientX: 10,
+      clientY: 10,
+    })
+    fireEvent.pointerMove(svg, { pointerId: 3, clientX: 80, clientY: 80 })
+
+    expect(Element.prototype.setPointerCapture).not.toHaveBeenCalled()
+    expect(readViewBox(svg)).toEqual(before)
+  })
+
   it('hides the remove button outside the edit tool', () => {
-    for (const tool of ['add', 'pan', 'calibrate'] as EditorTool[]) {
+    for (const tool of ['add', 'view', 'calibrate'] as EditorTool[]) {
       const view = mountCanvas(canvasProps({ tool }))
       expect(screen.queryByRole('button', { name: /remove last/i })).toBeNull()
       view.unmount()
@@ -565,7 +617,7 @@ describe('TrackCanvas viewport', () => {
     // the 100 px by the whole 800 px width instead gives 14.25 m, and the
     // track lags the hand.
     const onPointsChange: Mock<(points: Point[], checkpoint?: boolean) => void> = vi.fn()
-    const { svg } = mountCanvas(canvasProps({ tool: 'pan', onPointsChange }))
+    const { svg } = mountCanvas(canvasProps({ tool: 'view', onPointsChange }))
     expect(svg.style.cursor).toBe('grab')
 
     fireEvent.pointerDown(svg, { pointerId: 4, clientX: 100, clientY: 100, button: 0 })
@@ -581,7 +633,7 @@ describe('TrackCanvas viewport', () => {
   })
 
   it('re-frames the whole track when fit is pressed', () => {
-    const { svg } = mountCanvas(canvasProps({ tool: 'pan' }))
+    const { svg } = mountCanvas(canvasProps({ tool: 'view' }))
 
     fireEvent.wheel(svg, { deltaY: -100, clientX: 600, clientY: 100 })
     fireEvent.pointerDown(svg, { pointerId: 5, clientX: 100, clientY: 100, button: 0 })
@@ -635,7 +687,7 @@ describe('TrackCanvas world transform', () => {
     // was initialised with -- would put every added point at the offset the
     // user had before they last moved the view.
     const onPointsChange: Mock<(points: Point[], checkpoint?: boolean) => void> = vi.fn()
-    const view = mountCanvas(canvasProps({ tool: 'pan', onPointsChange }))
+    const view = mountCanvas(canvasProps({ tool: 'view', onPointsChange }))
 
     fireEvent.pointerDown(view.svg, { pointerId: 6, clientX: 500, clientY: 300, button: 0 })
     fireEvent.pointerMove(view.svg, { pointerId: 6, clientX: 650, clientY: 300 })
@@ -696,17 +748,17 @@ describe('TrackCanvas toolbar', () => {
     // the wrong tool, and the App owns the tool, so the canvas cannot notice
     // it got back something other than what was pressed.
     const onToolChange: Mock<(tool: EditorTool) => void> = vi.fn()
-    mountCanvas(canvasProps({ tool: 'pan', track: tracedTrack, onToolChange }))
+    mountCanvas(canvasProps({ tool: 'add', track: tracedTrack, onToolChange }))
 
-    expect(screen.getByRole('button', { name: /^move$/i })).toHaveClass('active')
-    expect(screen.getByRole('button', { name: /^edit$/i })).not.toHaveClass('active')
+    expect(screen.getByRole('button', { name: /^add point$/i })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^drag points$/i })).toHaveAttribute('aria-pressed', 'false')
 
-    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }))
-    fireEvent.click(screen.getByRole('button', { name: /^point$/i }))
-    fireEvent.click(screen.getByRole('button', { name: /^move$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^drag points$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^add point$/i }))
     fireEvent.click(screen.getByRole('button', { name: /^calibrate$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^done$/i }))
 
-    expect(onToolChange.mock.calls.map((call) => call[0])).toEqual(['edit', 'add', 'pan', 'calibrate'])
+    expect(onToolChange.mock.calls.map((call) => call[0])).toEqual(['edit', 'add', 'calibrate', 'view'])
   })
 
   it('offers calibration only when there is a photo to calibrate against', () => {
@@ -721,9 +773,8 @@ describe('TrackCanvas toolbar', () => {
   it('animates only once there is a lap to animate', () => {
     const onPlaybackToggle: Mock<() => void> = vi.fn()
     const without = mountCanvas(canvasProps({ onPlaybackToggle }))
-    const idle = screen.getByRole('button', { name: /^animate$/i })
+    const idle = screen.getByRole('button', { name: /^watch the lap$/i })
     expect(idle).toBeDisabled()
-    expect(idle).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(idle)
     expect(onPlaybackToggle).not.toHaveBeenCalled()
     without.unmount()
@@ -734,8 +785,9 @@ describe('TrackCanvas toolbar', () => {
       settings: { safetyMarginM: 0.55, sampleCount: 200 },
     })
     mountCanvas(canvasProps({ result, playbackEnabled: true, onPlaybackToggle }))
-    const running = screen.getByRole('button', { name: /^animate$/i })
-    expect(running).toHaveAttribute('aria-pressed', 'true')
+    // Under its own name, or it invites to start what is already running.
+    expect(screen.queryByRole('button', { name: /^watch the lap$/i })).toBeNull()
+    const running = screen.getByRole('button', { name: 'Stop' })
     fireEvent.click(running)
     expect(onPlaybackToggle).toHaveBeenCalledTimes(1)
   })
@@ -920,13 +972,17 @@ describe('TrackCanvas racing line', () => {
       kart: DEFAULT_KART,
       settings: { safetyMarginM: 0.15, sampleCount: 200 },
     })
-    const { container } = renderCanvas(<TrackCanvas {...canvasProps({ track: PRESETS.hairpin, result })} />)
+    const { container } = renderCanvas(
+      <TrackCanvas
+        {...canvasProps({ track: PRESETS.hairpin, result, corners: lapCorners(result.samples) })}
+      />,
+    )
 
     // One polyline per run of consecutive samples in the same mode, in order.
     const runModes = result.samples
       .map((sample) => sample.mode)
       .filter((mode, index, modes) => index === 0 || mode !== modes[index - 1])
-    const lines = [...container.querySelectorAll('g[filter="url(#line-glow)"] polyline')]
+    const lines = [...container.querySelectorAll('.racing-line polyline')]
     expect(lines).toHaveLength(runModes.length)
     expect(new Set(runModes)).toEqual(new Set(['brake', 'coast', 'throttle']))
 
@@ -946,5 +1002,111 @@ describe('TrackCanvas racing line', () => {
     expect(brake).not.toBeNull()
     expect(coast).not.toBeNull()
     expect(brake).not.toBe(coast)
+  })
+})
+
+describe('TrackCanvas taps and clicks', () => {
+  beforeEach(() => {
+    Element.prototype.setPointerCapture = vi.fn()
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const result = simulateInBrowser({
+    track: PRESETS.oval,
+    kart: DEFAULT_KART,
+    settings: { safetyMarginM: 0.15, sampleCount: 160 },
+  })
+  const corners = lapCorners(result.samples)
+  /** Where a place in the world is on the 800x500 surface, over the fitted oval. */
+  const onSurface = ({ x, y }: Point) => ({
+    clientX: 123.3 + ((x - OVAL_VIEW.x) * 500) / 103,
+    clientY: 500 - ((y - OVAL_VIEW.y) * 500) / 103,
+  })
+  const click = (svg: Element, at: { clientX: number; clientY: number }, pointerType = 'mouse') => {
+    fireEvent.pointerDown(svg, { pointerId: 1, isPrimary: true, pointerType, button: 0, ...at })
+    fireEvent.pointerUp(svg, { pointerId: 1, isPrimary: true, pointerType, button: 0, ...at })
+  }
+
+  it('picks the place on the line, the corner by its number, or nothing', () => {
+    const onSelectedSample = vi.fn<(index: number | null) => void>()
+    const { svg, container } = mountCanvas(canvasProps({ tool: 'view', result, corners, onSelectedSample }))
+    const place = result.samples[70]
+    const at = onSurface(place.position)
+    click(svg, { clientX: at.clientX + 3, clientY: at.clientY - 4 })
+    const picked = result.samples[onSelectedSample.mock.lastCall![0]!]
+    expect(Math.abs(picked.distanceM - place.distanceM)).toBeLessThan(3)
+
+    // Fifteen pixels off the second number, which is outside its disc.
+    const disc = container.querySelectorAll('.corner-marker circle')[1]
+    const number = onSurface({ x: Number(disc.getAttribute('cx')), y: Number(disc.getAttribute('cy')) })
+    click(svg, { clientX: number.clientX + 12, clientY: number.clientY + 9 }, 'touch')
+    expect(onSelectedSample).toHaveBeenLastCalledWith(corners[1].startIndex)
+
+    click(svg, onSurface({ x: 52, y: 50 }))
+    expect(onSelectedSample).toHaveBeenLastCalledWith(null)
+  })
+
+  it('picks nothing off a line that belongs to another shape, or while editing', () => {
+    const onSelectedSample = vi.fn<(index: number | null) => void>()
+    const at = onSurface(result.samples[70].position)
+    const { svg, update } = mountCanvas(
+      canvasProps({ tool: 'view', result, corners, onSelectedSample, lineFits: false }),
+    )
+    click(svg, at)
+    expect(onSelectedSample.mock.calls).toEqual([[null]])
+    update({ tool: 'edit', lineFits: true })
+    click(svg, at)
+    expect(onSelectedSample).toHaveBeenCalledOnce()
+  })
+
+  it('adds one point for a tap under the add tool, where the tap was', () => {
+    const onPointsChange: Mock<(points: Point[], checkpoint?: boolean) => void> = vi.fn()
+    const { svg } = mountCanvas(canvasProps({ tool: 'add', onPointsChange }))
+    click(svg, { clientX: 400, clientY: 400 }, 'touch')
+    expect(onPointsChange).toHaveBeenCalledOnce()
+    expect(onPointsChange.mock.calls[0][0][3]).toEqual({ x: 53, y: 18.6 })
+  })
+
+  it('leaves the page to a finger until there is somewhere else to move the map to', () => {
+    // jsdom drops `touch-action`, which it has never heard of, so this reads
+    // what React was given; phone.spec.ts sees what a browser makes of it.
+    const { svg, update } = mountCanvas(canvasProps({ tool: 'view', result, corners }))
+    const touchAction = () => {
+      const key = Object.keys(svg).find((name) => name.startsWith('__reactProps$'))!
+      return (svg as unknown as Record<string, { style: { touchAction: string } }>)[key].style.touchAction
+    }
+    expect(touchAction()).toBe('pan-y')
+    fireEvent.wheel(svg, { deltaY: -100, clientX: 400, clientY: 250 })
+    expect(touchAction()).toBe('none')
+    fireEvent.click(screen.getByRole('button', { name: /fit/i }))
+    expect(touchAction()).toBe('pan-y')
+    update({ tool: 'edit' })
+    expect(touchAction()).toBe('none')
+  })
+
+  it('reads out on a phone what was picked, in place of the legend', () => {
+    stubPhone()
+    const { container, update } = mountCanvas(
+      canvasProps({ tool: 'view', result, corners, selectedSample: corners[0].startIndex }),
+    )
+    const readout = () => container.querySelector('.map-readout')?.textContent
+    expect(readout()).toMatch(/^1Brake at \d+ mslowest \d+ km\/h, throttle at \d+ m$/)
+    const straight = result.samples.findIndex(
+      (_, index) =>
+        !corners.some(
+          ({ startIndex, sampleSpan }) =>
+            (index - startIndex + result.samples.length) % result.samples.length <= sampleSpan,
+        ),
+    )
+    update({ selectedSample: straight })
+    expect(readout()).toMatch(/^\d+ km\/h\d+ m after the start$/)
+    update({
+      corners: [{ ...corners[0], brake: null, throttle: null }],
+      selectedSample: corners[0].startIndex,
+    })
+    expect(readout()).toMatch(/^1Lift off, no brakesslowest \d+ km\/h$/)
+    update({ selectedSample: null })
+    expect(readout()).toBeUndefined()
+    expect(container.querySelector('.canvas-legend')).not.toBeNull()
   })
 })

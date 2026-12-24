@@ -4,8 +4,27 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+What is here is meant for 0.2.0.
+
+**In short.** The app opens on a real circuit, already solved. There are 28 of them to pick from, each with its own link. Every braking zone on the map has a row in a table that can be copied, sent as a link, or printed on one page. It works on a phone, and a GPS session goes in whole.
+
+**If you used 0.1.0.** Project files open as before. The lap time they show is new: the friction and kart models were corrected, stations are placed by distance, and the kart keeps its margin on the finished line. The "Samples" field and the "Recalculate lap" button are gone, because the app does both by itself.
+
+**What it still does not do.** The line is a smooth baseline and not the fastest one. No lap time has been checked against a real lap. Varying how finely the track is cut still moves a lap by up to 2.1%.
+
 ### Added
 
+- Twenty-four more real circuits, 28 in all: Genk, Le Mans, Lonato, Sarno, Zuera, Wackersdorf, Campillos, Macau, Limeira and others, from closed OpenStreetMap ways. Each was held against a published length and a sourced racing direction, and `examples/tracks/README.md` says where both are from. The picker groups them by country in the reader's language, and each has a link of its own, such as `#track=genk`. Their shapes are fetched after the first lap is on screen, so the first download grows by 1 kB.
+- A layout for phones. The circuit, its map and the lap time are on the first screen, then the braking table, the chart, and the forms closed at the end, in that order for Tab and screen readers too. Two fingers zoom and move the map, one finger scrolls the page over it until it is zoomed, two quick taps come closer, and a tap on a corner reads out where to brake on the map itself. No text is under 12 px and nothing to press is under 44 px.
+- "Copy link", or "Share" on a phone with a share sheet. The link opens the same track, kart, margin and lap time in any browser. The lap is in the part of the address that browsers do not send, and the photo is left out. Listed circuits have short links such as `#track=adria&kart=senior`. A link that was cut short or changed is refused with a reason, unless it is no more than the names of a circuit and a class. Recorded in ADR 0006.
+- GPS import takes a whole session. It finds the laps, draws the track down the middle of them, and shows the best lap driven, by the file's own clock, beside the estimate. The two are not compared in seconds: the estimate takes the path driven as the middle of the track, and in simulated sessions that alone made it up to 7 s quicker than the driver. The track gets the name of the file.
+- A CSV is read by the names of its columns, in any order, with decimal commas, a time column and lines about the session above them. A file whose columns cannot be told is refused with the names to use.
+- A reload brings back the lap that was on screen, with a typed kart or an imported track, and so does a phone that had dropped the tab. It is kept in the tab and goes when the tab is closed.
+- A preview card for shared links: title, description and a picture drawn out of the app by `apps/web/scripts/share-card.mjs`, which also redraws `docs/assets/social-preview.png` and replaces `scripts/build_social_preview.py`.
+- A new opening for the README, in both languages, with the app replaying laps at 12.5 frames a second. `apps/web/scripts/record-demo.mjs` steps the page's own clock, so the replay in the picture runs at the speed the app plays it. A phone gets a picture of the phone layout.
+- A braking table. One row per corner: where to brake, the slowest speed, and where the throttle goes back on, in metres from the start marked on the map. A row lights its corner on the map and in the chart, and follows the kart during the replay. The table can be copied as plain text, with a visible failure and the text to copy by hand when the browser refuses, or printed with the map on one A4 page that has a column for your own notes.
+- The smallest distance between the kart and the edge, measured on the finished line, with a warning beside the lap time when it is less than the margin asked for.
+- The start of the lap is named on the map, with the direction of travel and a scale bar.
 - A parity gate that runs in both directions. `engineParity.test.ts` only ever checked the TypeScript port against the committed fixtures, so a Python-only change with the export step skipped left every job green; `tests/python/test_parity_fixtures.py` now holds the engine to the same fixtures and tolerances.
 - A scheduled supply-chain audit of the committed lockfiles. `dependency-review` inspects a pull request's diff, so an advisory published against an already-pinned package was invisible to it.
 - An ESLint rule that fails the build on user-facing text written directly into a component, and tests that fail on a message key nobody renders or one whose locales disagree about placeholders.
@@ -19,6 +38,17 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ### Changed
 
+- A point dragged or added on the map lands on the nearest centimetre, which keeps links and project files short.
+- The heading says "Know where to brake." instead of promising a faster lap, which the line on the map is not.
+- Every circuit from a map is drawn 8 m wide, and the app says that this is an estimate for as long as nobody has set it. Volta Redonda is called the short layout, which is the one the map has.
+- The kart the app opens with is called an example instead of "Custom", and the replay button says "Stop" while the lap plays.
+- A track that is not from the list is called by its name in the circuit picker, not only "Custom track".
+- The app opens on a real circuit, Le Mans, already solved, with the map in a view that has nothing to grab. "Edit track" or V brings the control points out; Escape puts them away. Dragging the ground moves the map in either mode, so the separate Move tool is gone.
+- Laps solve themselves. A new circuit, a project, a GPS trace, or an undo back to another circuit is solved before the next paint, and an edit 150 ms after it stops. "Recalculate lap" is gone; "Simulate again" is shown only while the Python engine is connected.
+- The "Samples" field is gone. Across its range it moved the lap time by 6% to 37% on the circuits of 0.1.0, with nothing to say why. Stations are now 3 m apart, or closer on circuits under 480 m, up to the 500 the project format allows. A project's `sample_count` is still written and checked, and no longer changes the lap when the file is opened. Varying the spacing by 15% still moves a shipped circuit by up to 2.1%.
+- The lap time carries the words "smooth baseline" beside it, in both languages.
+- "Local mode" and "Local fallback" read "Runs in your browser", and the solver's name moved to "How this lap was solved". The two cases that need attention, the coarser fallback solver and a margin that was not kept, are shown in the open.
+- The speed chart gives each pedal a lane of its own and shades and numbers the braking zones.
 - Python 3.14 is supported, and `requires-python` is now `>=3.11,<3.15`. CI runs the Python suite on 3.14 alongside 3.11–3.13, and the upper bound keeps the published wheel from admitting a Python version the suite has never run on; a test fails when the bound and the CI matrix name different versions.
 - Figures are formatted in the reader's language. Every number came from `toFixed`, so Portuguese showed `1.05` for a grip coefficient and `1200` where the language groups as `1.200`. SVG path data and lap times are deliberately excluded: a comma is a coordinate separator in the first, and motorsport convention in the second.
 - A solved lap follows the language toggle. Event labels, result notes and the status line were rendered to strings when the lap was computed, so switching locale left the panel half translated.
@@ -35,6 +65,25 @@ All notable changes to OpenKartLine are documented here. The format follows [Kee
 
 ### Fixed
 
+- A straight drawn with several points is no longer read as a lap that crosses itself. When a point was exactly in line with an earlier stretch of the same straight, the lap was refused, though nothing was wrong with it. The test is now the one the Python engine uses.
+- Baltar is driven clockwise, as it is raced. Its file took the direction from the order the map was drawn in, so every braking point was for the lap run backwards.
+- The braking table says that its distances count from the start marked on the map, and that the line painted on the track may be somewhere else. It used to claim the painted line, which nothing in a map, a GPS file or a drawing gives.
+- Dragging a point with a mouse moves the point under the pointer. Where points are closer together than their targets are wide, as on an imported lap, it moved the one after it.
+- A GPX file of tags that are never closed no longer freezes the page. 512 kB of them took 42 s.
+- The numbers on the map keep off the arrow and the word at the start line, and a table of sixteen corners or more still prints on one page.
+- `scripts/import_osm_kart_track.py` writes UTF-8 on Windows too, and can read a saved answer with many circuits in it instead of asking the public server for each.
+- A GPS file of several laps is no longer turned away as a centreline that crosses itself, or as a circuit too long for karts. A file with no lap in it, such as a drive along the pit lane, says so and leaves the lap on screen alone.
+- A swipe that starts on the map or on the chart scrolls the page on a phone. Both used to swallow it.
+- The last lap, shown while an input is out of range, is readable: it was faded below the contrast that WCAG AA asks for.
+- Braking points no longer go missing. The list came from the solver's raw markers, was cut to twelve events of any kind and then to ten, so Adria showed one of its nine braking zones and Baltar one of eight. The table is read off the same drive modes that colour the line, and a test holds the two equal on every circuit with two karts.
+- Choosing another circuit no longer draws the previous circuit's line over it, or keeps its lap time. While a point is being moved the old line is faded and the lap is headed "Previous lap".
+- The margin is kept on the finished line. The solver holds it at its own stations against a smoothed corridor, so with the 200 samples the app used, the kart hung over the drawn edge on all four real circuits, by 42 cm on Adria. The solver is unchanged; the app now asks it for enough extra margin to end up with the one the user typed, and asks the Python engine for the same.
+- A kart held at its top speed is drawn on the throttle. The solver reports no throttle there, since there is no acceleration left to ask for, and the map showed the fastest part of the lap as coasting.
+- Undoing back to another circuit re-frames the map, which used to stay where the other circuit had been.
+- Numbers on the map are sized on screen instead of in metres, at which they were about 5 px tall, and are placed clear of the road, of each other and of the edge of the map, on a phone too.
+- During the replay the chart reads out the kart's own instant. It used the nearest sample, up to 3 m away, so the bar above it gave another distance and speed.
+- The link on the logo is named by the text it shows. An `aria-label` stood in for that text and left "RACING LINE LAB" out, so voice control could not reach the link by those words.
+- The scheduled audit reports on both lockfiles every time. The Python audit was a later step of the same job and was skipped whenever the JavaScript one failed, which hid an advisory against certifi. Both lockfiles are refreshed past every advisory known on 2026-12-23.
 - Canvas input lands under the pointer. The surface and the view box rarely share an aspect ratio, and the browser draws the view box at one uniform scale with bands on the longer side, but the pointer mapping stretched each axis across the whole surface. A point dragged near the top of Aurora Circuit on a 1280x720 desktop came to rest 14 px below the cursor on Chromium, Firefox and WebKit alike; panning lagged the hand along that axis, and a calibration span along it measured short, so the photo was scaled up by as much as that axis was stretched. None of the end-to-end specs dragged a point, so none could see it.
 - Corridor width is measured across the centreline normal instead of between independently resampled boundary samples. Equal-arc sampling advances through a corner at different rates on the inner and outer edge, so pairing them by index gave a skewed chord: on a corridor 8.00 m wide everywhere the engine reported up to 11.16 m, delivered 0.2884 m of a 0.3500 m safety margin, and in tight corners the chord left the corridor entirely, so no fraction of it was safe. The five shipped circuits were reported with mean widths of 12.6–15.1 m and maxima up to 30.9 m.
 - Driving markers receive the racing line's length rather than the centreline's, matching the engine. The apex spacing rule wraps with `trackLengthM - gap`, so the wrong length made that term negative for apexes straddling the start line and changed which ones survived.

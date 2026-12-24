@@ -2,34 +2,34 @@ import { defineMessages } from '../locales'
 
 export const app = defineMessages({
   'app.title': {
-    en: 'OpenKartLine — plan a faster lap',
-    'pt-BR': 'OpenKartLine — planeje uma volta melhor',
+    en: 'OpenKartLine — know where to brake',
+    'pt-BR': 'OpenKartLine — saiba onde frear',
   },
   'app.language': { en: 'Language', 'pt-BR': 'Idioma' },
   'app.skipToTrack': { en: 'Skip to the track', 'pt-BR': 'Pular para a pista' },
 
-  'app.brandHome': { en: 'OpenKartLine — home', 'pt-BR': 'OpenKartLine — início' },
+  // Read after the two lines below, never shown: it says where the link goes.
+  'app.brandHome': { en: '— home', 'pt-BR': '— início' },
   // Same in every locale, keyed like `app.github` so the no-literals rule has
   // no exceptions to carve out.
   'app.brandName': { en: 'OpenKartLine', 'pt-BR': 'OpenKartLine' },
   'app.brandTagline': { en: 'RACING LINE LAB', 'pt-BR': 'RACING LINE LAB' },
 
-  'app.engineTitleConnected': { en: 'API connected', 'pt-BR': 'API conectada' },
-  'app.engineTitleLocal': { en: 'Local simulator active', 'pt-BR': 'Simulador local ativo' },
-  'app.engineChecking': { en: 'Checking engine…', 'pt-BR': 'Verificando motor…' },
-  'app.engineConnected': { en: 'MVP engine connected', 'pt-BR': 'Motor MVP conectado' },
-  'app.engineLocal': { en: 'Local mode', 'pt-BR': 'Modo local' },
+  'app.engineConnected': { en: 'Python engine connected', 'pt-BR': 'Motor Python conectado' },
+  // Where every visitor to the public demo is, so it reads as a fact and not
+  // as something that went wrong.
+  'app.engineLocal': { en: 'Runs in your browser', 'pt-BR': 'Roda no seu navegador' },
   'app.engineFieldRejected': {
     en: 'The engine rejected {field}: {reason}.',
     'pt-BR': 'O motor recusou {field}: {reason}.',
   },
   'app.engineHttpError': {
-    en: 'The MVP physics engine responded with HTTP {status}.',
-    'pt-BR': 'O motor físico MVP respondeu com HTTP {status}.',
+    en: 'The Python engine responded with HTTP {status}.',
+    'pt-BR': 'O motor Python respondeu com HTTP {status}.',
   },
   'app.engineIncomplete': {
-    en: 'The MVP physics engine did not complete the simulation.',
-    'pt-BR': 'O motor físico MVP não concluiu a simulação.',
+    en: 'The Python engine did not complete the simulation.',
+    'pt-BR': 'O motor Python não concluiu a simulação.',
   },
 
   'app.projectActions': { en: 'Project actions', 'pt-BR': 'Ações do projeto' },
@@ -41,34 +41,35 @@ export const app = defineMessages({
     'pt-BR': 'Abrir OpenKartLine no GitHub',
   },
 
-  'app.introEyebrow': { en: 'TRAJECTORY PLANNING', 'pt-BR': 'PLANEJAMENTO DE TRAJETÓRIA' },
-  'app.introTitle': { en: 'Plan a faster lap.', 'pt-BR': 'Planeje uma volta melhor.' },
+  // Not a faster lap: the line below is a smooth one, and the panel says so.
+  'app.introTitle': { en: 'Know where to brake.', 'pt-BR': 'Saiba onde frear.' },
   'app.introSubtitle': {
-    en: 'Draw the track, describe your kart, and turn physics into references you can drive.',
-    'pt-BR': 'Desenhe a pista, descreva seu kart e transforme física em referências práticas.',
+    en: 'Pick a track and a kart. For every corner: where to brake, how slow to go, and where to get back on the throttle.',
+    'pt-BR':
+      'Escolha a pista e o kart. Para cada curva: onde frear, a velocidade mínima e onde voltar a acelerar.',
   },
   'app.undo': { en: 'Undo (Ctrl+Z)', 'pt-BR': 'Desfazer (Ctrl+Z)' },
   'app.redo': { en: 'Redo (Ctrl+Y)', 'pt-BR': 'Refazer (Ctrl+Y)' },
   'app.restoreExample': { en: 'Restore example', 'pt-BR': 'Restaurar exemplo' },
 
-  'app.runCalculating': { en: 'Calculating…', 'pt-BR': 'Calculando…' },
-  'app.runRecalculate': { en: 'Recalculate lap', 'pt-BR': 'Recalcular volta' },
   'app.runAgain': { en: 'Simulate again', 'pt-BR': 'Simular novamente' },
 
-  'app.footerTagline': {
-    en: 'OpenKartLine · open, reproducible, and built for learning',
-    'pt-BR': 'OpenKartLine · aberto, reproduzível e feito para aprender',
-  },
+  'app.dismiss': { en: 'Close this message', 'pt-BR': 'Fechar esta mensagem' },
+
   'app.footerDisclaimer': {
     en: 'The simulation is an estimate. Drive within your limits and the rules of the circuit.',
     'pt-BR': 'A simulação é uma estimativa. Pilote dentro dos seus limites e das regras da pista.',
   },
-  'app.footerSource': { en: 'Open source', 'pt-BR': 'Código aberto' },
+  'app.footerSource': { en: 'Source code, Apache 2.0', 'pt-BR': 'Código-fonte, Apache 2.0' },
 
-  'app.statusReady': { en: 'Example ready to explore.', 'pt-BR': 'Exemplo pronto para explorar.' },
+  'app.statusFetchingCircuit': { en: 'Fetching {name}…', 'pt-BR': 'Buscando {name}…' },
+  'app.statusCircuitNotFetched': {
+    en: '{name} could not be fetched. Check your connection and pick it again.',
+    'pt-BR': 'Não foi possível buscar {name}. Confira sua conexão e escolha de novo.',
+  },
   'app.statusPresetLoaded': {
-    en: '{name} loaded. Adjust the points or run a simulation.',
-    'pt-BR': '{name} carregado. Ajuste os pontos ou simule.',
+    en: '{name} loaded.',
+    'pt-BR': '{name} carregado.',
   },
   'app.importProjectAria': {
     en: 'Import a project file',
@@ -80,29 +81,22 @@ export const app = defineMessages({
     en: 'The background image is still attached: remove it if it does not show this circuit.',
     'pt-BR': 'A imagem de fundo continua anexada: remova-a se ela não mostrar este circuito.',
   },
-  'app.statusFixBeforeSimulating': {
-    en: 'Fix the highlighted fields before simulating.',
-    'pt-BR': 'Corrija os campos destacados antes de simular.',
+  'app.statusFixInputs': {
+    en: 'No lap for these values. What to fix is listed in the track panel.',
+    'pt-BR': 'Sem volta para estes valores. O que corrigir está listado no painel da pista.',
   },
-  'app.statusSolving': {
-    en: 'Computing trajectory and speed profile…',
-    'pt-BR': 'Calculando trajetória e perfil de velocidade…',
-  },
-  'app.statusSolvedStale': {
-    en: 'Lap solved, but the track changed while it was running — recalculate for a current time.',
-    'pt-BR': 'Volta calculada, mas a pista mudou durante o cálculo — recalcule para um tempo atual.',
-  },
+  'app.statusSolving': { en: 'Solving the lap…', 'pt-BR': 'Calculando a volta…' },
   'app.statusSolvedApi': {
-    en: 'Reference computed by the MVP physics engine.',
-    'pt-BR': 'Referência calculada pelo motor físico MVP.',
+    en: 'Lap solved by the Python engine: {time}.',
+    'pt-BR': 'Volta calculada pelo motor Python: {time}.',
   },
   'app.statusSolvedLocal': {
-    en: 'Reference computed locally in the browser.',
-    'pt-BR': 'Referência calculada localmente no navegador.',
+    en: 'Lap solved in your browser: {time}.',
+    'pt-BR': 'Volta calculada no seu navegador: {time}.',
   },
   'app.statusSolveFailed': {
-    en: 'The simulation could not be run.',
-    'pt-BR': 'Não foi possível executar a simulação.',
+    en: 'The lap could not be solved.',
+    'pt-BR': 'Não foi possível calcular a volta.',
   },
   'app.statusFixBeforeSaving': {
     en: 'Fix the highlighted fields before saving the project.',
@@ -117,8 +111,8 @@ export const app = defineMessages({
     'pt-BR': 'O projeto excede o limite de 1 MiB.',
   },
   'app.statusImportedNeedsScale': {
-    en: '{name} imported. Calibrate the image scale (Calibrate tool) before simulating.',
-    'pt-BR': '{name} importado. Calibre a escala da imagem (ferramenta Calibrar) antes de simular.',
+    en: '{name} imported. Set the image scale with the Calibrate tool to get a lap.',
+    'pt-BR': '{name} importado. Defina a escala da imagem com a ferramenta Calibrar para ter uma volta.',
   },
   'app.statusImported': {
     en: '{name} imported successfully.',
@@ -126,8 +120,8 @@ export const app = defineMessages({
   },
   'app.statusInvalidFile': { en: 'Invalid file.', 'pt-BR': 'Arquivo inválido.' },
   'app.statusImageAdded': {
-    en: 'Image added. Use the Calibrate tool to set the scale before simulating.',
-    'pt-BR': 'Imagem adicionada. Use a ferramenta Calibrar para definir a escala antes de simular.',
+    en: 'Image added. Set its scale: mark two points you know the distance between.',
+    'pt-BR': 'Imagem adicionada. Defina a escala: marque dois pontos cuja distância você conhece.',
   },
   'app.statusImageFailed': {
     en: 'The image could not be imported.',
@@ -138,16 +132,23 @@ export const app = defineMessages({
     'pt-BR': 'Imagem de fundo removida.',
   },
   'app.statusScaleApplied': {
-    en: 'Scale applied: {scale} m/px. Adjust the points and simulate.',
-    'pt-BR': 'Escala aplicada: {scale} m/px. Ajuste os pontos e simule.',
+    en: 'Scale applied: {scale} m/px. Now drag the points onto the track in the picture.',
+    'pt-BR': 'Escala aplicada: {scale} m/px. Agora arraste os pontos para cima da pista na imagem.',
   },
   'app.statusGpsImported': {
-    en: 'GPS imported: {raw} points → {kept} control points, {km} km. Review the track width.',
-    'pt-BR': 'GPS importado: {raw} pontos → {kept} de controle, {km} km. Revise a largura da pista.',
+    en: 'GPS imported: {raw} points → {kept} control points. Set the width of the track.',
+    'pt-BR': 'GPS importado: {raw} pontos → {kept} de controle. Informe a largura da pista.',
+  },
+  'app.statusSessionImported': {
+    en: '{laps} complete laps found in the GPS file. The track goes down the middle of them. Set its width.',
+    'pt-BR':
+      '{laps} voltas completas encontradas no arquivo de GPS. A pista passa pelo meio delas. Informe a largura.',
   },
   'app.statusGpsFailed': {
     en: 'The GPS file could not be imported.',
     'pt-BR': 'Não foi possível importar o GPS.',
   },
+  // After a reload of the page, with something on it that no link says.
+  'app.statusKeptLap': { en: '{name}, as you left it.', 'pt-BR': '{name}, como você deixou.' },
   'app.statusExampleRestored': { en: 'Example restored.', 'pt-BR': 'Exemplo restaurado.' },
 })

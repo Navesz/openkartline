@@ -1,7 +1,7 @@
 {
   "track": {
     "schema_version": "1.0",
-    "name": "Kartódromo Internacional de Volta Redonda",
+    "name": "Kartódromo Internacional de Volta Redonda (traçado curto)",
     "coordinate_system": "local_cartesian_m",
     "direction": "clockwise",
     "closed": true,

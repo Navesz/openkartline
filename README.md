@@ -1,10 +1,15 @@
 # OpenKartLine
 
-![OpenKartLine racing line lab](docs/assets/openkartline-logo.svg)
+**Pick a kart track and a kart, and see where to brake.** You get the racing line, a table of where to brake, and an estimated lap time. It runs in your browser, free, with no account.
 
-> Draw or import a kart track, pick a kart class, and get a racing line, braking points, a speed trace and an estimated lap time. In your browser, free, no account.
+**[Open the app](https://navesz.github.io/openkartline/)** · [Leia em português](README.pt-BR.md)
 
-**[▶ Try the web demo](https://navesz.github.io/openkartline/)**
+<a href="https://navesz.github.io/openkartline/">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/assets/openkartline-demo-phone.gif">
+    <img src="docs/assets/openkartline-demo.gif" alt="The app replaying a lap at Genk, Lonato and Le Mans: the kart moves along the racing line while the braking table and the speed chart follow it">
+  </picture>
+</a>
 
 [![CI](https://github.com/Navesz/openkartline/actions/workflows/ci.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml/badge.svg)](https://github.com/Navesz/openkartline/actions/workflows/codeql.yml)
@@ -12,37 +17,60 @@
 [![License](https://img.shields.io/github/license/Navesz/openkartline)](LICENSE)
 [![Status](https://img.shields.io/badge/status-alpha-orange)](docs/ROADMAP.md)
 
-[Leia em português](README.pt-BR.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+## What it does
 
-[![OpenKartLine demo: draw a track, calculate, and watch the racing line, speed profile, and lap time](docs/assets/openkartline-demo.gif)](https://navesz.github.io/openkartline/)
+- **Tells you where to brake.** One row for each corner: where to brake, the slowest speed, and where to get back on the throttle. The same corners are numbered on the map and in the speed chart, and you can watch the lap play back.
+- **Knows real tracks, and takes yours.** 28 real circuits are in the list. For any other, import a GPS session and it finds the laps, trace a photo, or draw it.
+- **Goes to the track with you.** It [works on a phone](docs/assets/openkartline-demo-phone.gif). Send a lap as a link that opens the same track, kart and lap time, or print the map and the table on one page.
 
-**Status: alpha.** Read every lap time, speed and braking point it gives you as an estimate.
+## Your track may be here
+
+Each link opens the circuit, already solved.
+
+| Country | Circuits |
+|---|---|
+| Belgium | [Genk](https://navesz.github.io/openkartline/#track=genk) |
+| Brazil | [Foz do Iguaçu](https://navesz.github.io/openkartline/#track=foz-do-iguacu) · [Limeira](https://navesz.github.io/openkartline/#track=limeira) · [Tarumã](https://navesz.github.io/openkartline/#track=taruma) · [Volta Redonda (short layout)](https://navesz.github.io/openkartline/#track=volta-redonda) |
+| Canada | [Greg Moore (Chilliwack)](https://navesz.github.io/openkartline/#track=greg-moore) |
+| Denmark | [Rødby](https://navesz.github.io/openkartline/#track=rodby) |
+| France | [Aunay-les-Bois (Essay)](https://navesz.github.io/openkartline/#track=aunay-les-bois) · [Jean Brun (Varennes-sur-Allier)](https://navesz.github.io/openkartline/#track=varennes) · [JPR (Ostricourt)](https://navesz.github.io/openkartline/#track=ostricourt) · [Le Mans](https://navesz.github.io/openkartline/#track=le-mans) · [Val d'Argenton](https://navesz.github.io/openkartline/#track=argenton) |
+| Germany | [Wackersdorf](https://navesz.github.io/openkartline/#track=wackersdorf) |
+| Italy | [Adria](https://navesz.github.io/openkartline/#track=adria) · [Napoli (Sarno)](https://navesz.github.io/openkartline/#track=sarno) · [South Garda (Lonato)](https://navesz.github.io/openkartline/#track=lonato) · [Viterbo](https://navesz.github.io/openkartline/#track=viterbo) |
+| Macau | [Coloane](https://navesz.github.io/openkartline/#track=macau) |
+| Portugal | [Baltar](https://navesz.github.io/openkartline/#track=baltar) · [Castelo Branco](https://navesz.github.io/openkartline/#track=castelo-branco) |
+| Slovakia | [Slovak Karting Center](https://navesz.github.io/openkartline/#track=slovak-karting) |
+| Spain | [Campillos](https://navesz.github.io/openkartline/#track=campillos) · [MotorLand Aragón](https://navesz.github.io/openkartline/#track=motorland-aragon) · [Zuera](https://navesz.github.io/openkartline/#track=zuera) |
+| United Kingdom | [Larkhall](https://navesz.github.io/openkartline/#track=larkhall) · [Shenington](https://navesz.github.io/openkartline/#track=shenington) |
+| United States | [New Castle](https://navesz.github.io/openkartline/#track=new-castle) · [SpeedSportz (New Caney)](https://navesz.github.io/openkartline/#track=speedsportz) |
+
+The shapes are from OpenStreetMap, © its contributors, under the ODbL. [Where each one comes from](examples/tracks/README.md), and how it was checked, is written down. Yours is missing? [Add it](https://github.com/Navesz/openkartline/issues/41).
+
+## What it does not do
+
+**This is an alpha.** Read every lap time, speed and braking point as an estimate.
 
 - It treats the kart as a single point with limits on power, braking and grip (a quasi-steady point-mass model), on a flat, dry track with uniform grip.
-- The racing line is a smooth baseline, not a proven fastest line.
-- The model has not been validated against real lap times yet.
+- The racing line is a smooth baseline, not the fastest line. The solver looks for the line that bends least, and that one stays wide where a driver would clip the apex.
+- Every circuit in the list is drawn 8 m wide. That is an estimate, because the map does not say. Set the width if you know it: at Castelo Branco, one metre more takes 1.1 s off the lap.
+- Distances count from the start marked on the app's map. The line painted on the track may be somewhere else.
+- The model has not been validated against real lap times yet. The [validation report](docs/VALIDATION_REPORT.md) records what has been checked so far, and what that does not prove.
+- It is an engineering and learning tool, not a safety system. Check what it says little by little, in a controlled place.
 
-The [validation report](docs/VALIDATION_REPORT.md) records what has been checked so far, and what that does not prove.
+Tell us where it is wrong. If you know a track or a kart better than the model does, [start a discussion](https://github.com/Navesz/openkartline/discussions) or [offer lap data](https://github.com/Navesz/openkartline/issues/new?template=data_contribution.yml).
 
-Tell us where it is wrong. If you know a track or a kart better than the model does, [start a discussion](https://github.com/Navesz/openkartline/discussions), help [add a real circuit](https://github.com/Navesz/openkartline/issues/41), or [offer lap data or a track fixture](https://github.com/Navesz/openkartline/issues/new?template=data_contribution.yml).
-
-OpenKartLine turns a metric track shape and kart characteristics into an explainable lap estimate: a baseline racing line, speed profile, estimated lap time, and braking, apex, and acceleration references. The runnable alpha works in a browser without an account; when the local Python engine is available, the same interface automatically uses its stricter geometry and point-mass simulation.
-
-This is an engineering and learning tool, not a safety system. Its output is an unvalidated planning estimate and must be checked progressively in a controlled environment.
-
-## What works today
+## Everything in it today
 
 - Edit a closed 2D centerline, add or drag points, pan, zoom, fit, and undo/redo.
-- Import a satellite/photo background and calibrate its scale with two clicks, or import a GPX/CSV GPS lap as a centerline.
-- Set track width and direction and start from synthetic circuits or OpenStreetMap examples.
-- Describe kart power, mass, top speed, lateral grip, and braking capability.
+- Import a satellite/photo background and calibrate its scale with two clicks, or import a GPS session (GPX, or a CSV with `lat` and `lon` columns): it finds the laps, draws the track down the middle of them, and shows your best time.
+- Set track width and direction, and describe kart power, mass, top speed, lateral grip, and braking capability.
 - Calculate a deterministic minimum-bending path and cyclic point-mass speed profile.
-- Inspect a color-coded line, synchronized distance charts, metrics, and driving references.
+- Copy the braking table as text, or print it with the map on one page.
+- Send a lap as a link. The lap is in the link itself, so nothing is uploaded.
 - Save and reopen portable `.okl.json` projects (schema 0.2.0, with optional background image).
 - Run entirely in the browser with a TypeScript port of the engine (parity-tested against Python fixtures) or connect to the local FastAPI engine.
 - Receive explicit assumptions, geometry errors, solver state, model version, and diagnostics.
 
-The current solver is a constrained baseline, **not** a globally optimal minimum-time trajectory. Independent left/right boundaries, telemetry calibration, joint path/control optimization, and native installers are roadmap work.
+Independent left/right boundaries, telemetry calibration, joint path/control optimization, and native installers are on the [roadmap](docs/ROADMAP.md).
 
 ## How it compares
 
@@ -53,8 +81,9 @@ Lap-time simulation is a well-served field, and for most of it there are better 
 | [TUMFTM/global_racetrajectory_optimization](https://github.com/TUMFTM/global_racetrajectory_optimization) | Minimum-curvature and minimum-time raceline optimization, used in real autonomous racing | The optimization itself, by a wide margin. Genuine minimum-time formulations, richer track handling, published research behind it |
 | [fastest-lap](https://github.com/juanmanzanero/fastest-lap) | Vehicle dynamics simulator with optimal-lap-time solvers | Vehicle model fidelity: suspension, aerodynamics, and load transfer, none of which a point-mass model has |
 | [OpenLAP](https://github.com/mc12027/OpenLAP-Lap-Time-Simulator) | Well-documented MATLAB lap-time simulator with detailed vehicle modelling | Depth of the vehicle model and its teaching material, if you already have MATLAB |
+| [TUMFTM/laptime-simulation](https://github.com/TUMFTM/laptime-simulation) | Quasi-steady-state lap time simulation in Python, with a minimum-curvature raceline | The vehicle: it shows what a change to the car does to its lap time and its energy use |
 
-Those three target full-size race cars and expect you to bring a Python, C++, or MATLAB setup before you see a result.
+Those four target full-size race cars and expect you to bring a Python, C++, or MATLAB setup before you see a result.
 
 OpenKartLine differs in scope and in delivery. The scope is karts and a point-mass model, which is a deliberately smaller problem. The delivery is an interactive metric track editor plus a solver that runs with no install and no account, where the browser numbers match the Python numbers because the TypeScript port is parity-tested against committed Python fixtures to roundoff. Import a satellite image or a GPX lap, drag the points, and read braking references off the line.
 
@@ -65,14 +94,6 @@ If you want the best possible racing line for a race car, use the first one on t
 Only want to try it? The [web demo](https://navesz.github.io/openkartline/) runs in your browser with nothing to install.
 
 Requirements: Node.js 24, pnpm 11 through Corepack, Python 3.11–3.14, and [uv](https://docs.astral.sh/uv/).
-
-The editor is tested on Chromium, Firefox and WebKit, because the canvas leans on
-exactly where they diverge: pointer capture during a control-point drag,
-`getBoundingClientRect` read under an SVG user-space transform, and a
-non-passive wheel listener for zoom. `canvas-gestures.spec.ts` drives each of
-those on all three engines with real pointer and wheel input. The other
-end-to-end specs run on all three as well, except the axe accessibility scan,
-which runs on Chromium only: its rules describe the page, not the engine.
 
 ```bash
 git clone https://github.com/Navesz/openkartline.git
@@ -94,7 +115,7 @@ Run the web application in another:
 pnpm dev
 ```
 
-Open `http://localhost:5173`. The header says **MVP engine connected** when the Python API is in use and **Local mode** when the deterministic browser fallback is active. The interface is in English by default and switches to Portuguese from the EN/PT control in the header. API documentation is available at `http://127.0.0.1:8000/docs`.
+Open `http://localhost:5173`. The header says **Python engine connected** when the Python API is in use and **Runs in your browser** when the browser solver answers. The interface is in English by default and switches to Portuguese from the EN/PT control in the header. API documentation is available at `http://127.0.0.1:8000/docs`.
 
 Run the complete local verification:
 

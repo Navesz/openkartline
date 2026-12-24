@@ -19,7 +19,7 @@ describe('browser simulator', () => {
       true,
     )
     expect(first.maxSpeedMps).toBeLessThanOrEqual(DEFAULT_KART.topSpeedKph / 3.6)
-    expect(first.events.length).toBeGreaterThan(0)
+    expect(first.samples.some((sample) => sample.mode === 'brake')).toBe(true)
   })
 
   it('predicts a quicker lap with more lateral grip', () => {

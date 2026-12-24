@@ -23,14 +23,14 @@ test.beforeEach(async ({ page }) => {
 
 async function solveHairpin(page: Page) {
   await page.goto('./')
-  await page.getByLabel('Start from an example').selectOption('hairpin')
-  await page.getByRole('button', { name: 'Recalculate lap' }).click()
-  await expect(page.getByText('ESTIMATED LAP')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Circuit' }).selectOption('hairpin')
+  await expect(page.getByRole('heading', { name: 'Hairpin Complex' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Estimated lap' })).toBeVisible()
 }
 
 test('the editor has no accessibility violations on load', async ({ page }) => {
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Know where to brake.' })).toBeVisible()
 
   const results = await analyse(page).analyze()
   expect(results.violations).toEqual([])
@@ -45,6 +45,7 @@ test('a solved lap has no accessibility violations', async ({ page }) => {
 
 test('a rejected input has no accessibility violations', async ({ page }) => {
   await page.goto('./')
+  await page.getByText('Name and coordinates').click()
   const name = page.getByLabel('Track name')
   await name.fill('')
   await name.blur()
@@ -54,13 +55,15 @@ test('a rejected input has no accessibility violations', async ({ page }) => {
   expect(results.violations).toEqual([])
 })
 
-test('a selected and a hovered event row have no accessibility violations', async ({ page }) => {
+test('a selected and a hovered row of the braking table have no accessibility violations', async ({
+  page,
+}) => {
   await solveHairpin(page)
   // The highlight behind these rows is the lightest surface the dim text sits
   // on, so it is where that text's contrast is closest to failing.
-  const rows = page.locator('.event-list').getByRole('button')
+  const rows = page.locator('.braking-table tbody tr')
   await rows.first().click()
-  await expect(rows.first()).toHaveClass(/\bselected\b/)
+  await expect(rows.first()).toHaveClass(/\bactive\b/)
   await rows.nth(1).hover()
   // Checked on both sides of the scan. A hover lost along the way would leave
   // axe reading an ordinary row, and passing.
@@ -74,7 +77,7 @@ test('a selected and a hovered event row have no accessibility violations', asyn
 
 test('a lap playing back has no accessibility violations', async ({ page }) => {
   await solveHairpin(page)
-  await page.getByRole('button', { name: 'Animate' }).click()
+  await page.getByRole('button', { name: 'Watch the lap' }).click()
   const pause = page.getByRole('button', { name: 'Pause playback' })
   await expect(pause).toBeVisible()
   // Running, not just mounted: the clock has moved off zero.
@@ -91,6 +94,41 @@ test('a lap playing back has no accessibility violations', async ({ page }) => {
     .flatMap((rule) => rule.nodes.map((node) => node.target.join(' ')))
   expect(measured).toEqual(expect.arrayContaining(['.playback-clock > small', '.playback-distance']))
   await expect(pause).toBeVisible()
+})
+
+test('a refused copy, an open section and the editing tools have no accessibility violations', async ({
+  page,
+}) => {
+  await solveHairpin(page)
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))
+  })
+  await page.getByRole('button', { name: 'Copy', exact: true }).click()
+  await expect(page.getByText(/Nothing was copied/)).toBeVisible()
+  await page.getByText('How this lap was solved').click()
+  await page.getByText('Grip, brakes and margin').click()
+  await page.getByRole('button', { name: 'Edit track' }).click()
+  await expect(page.locator('.control-point').first()).toBeVisible()
+
+  const results = await analyse(page).analyze()
+  expect(results.violations).toEqual([])
+})
+
+test('the phone layout has no accessibility violations, closed, open, or with a corner picked', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  await expect(page.locator('.lap-figure strong')).toBeVisible()
+  expect((await analyse(page).analyze()).violations).toEqual([])
+
+  await page.locator('.corner-marker').first().click()
+  await expect(page.locator('.map-readout')).toBeVisible()
+  await page.getByRole('button', { name: /Import or edit a track/ }).click()
+  await page.getByRole('button', { name: /Kart and driver/ }).click()
+  await page.locator('#power').fill('900')
+  await expect(page.locator('.run-bar.error')).toBeVisible()
+  expect((await analyse(page).analyze()).violations).toEqual([])
 })
 
 test('the image calibration overlay has no accessibility violations', async ({ page }) => {
@@ -150,7 +188,7 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error(`Tab never reached ${target}. It visited: ${visited.join(' -> ')}`)
 }
 
-test('Tab reaches the canvas tools, Save, calibration and the point editor, and the skip link focuses the track', async ({
+test('Tab reaches the map tools, the braking table, Save, calibration and the point editor, and the skip link focuses the map', async ({
   page,
 }) => {
   // Scrolling is smooth otherwise. Measured mid-scroll, the toolbar has not yet
@@ -158,7 +196,7 @@ test('Tab reaches the canvas tools, Save, calibration and the point editor, and 
   // does not.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Plan a faster lap.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Know where to brake.' })).toBeVisible()
 
   // The skip link is the first stop, and activating it puts focus on the
   // section it names, so the next Tab starts inside that section -- on a tool
@@ -167,21 +205,29 @@ test('Tab reaches the canvas tools, Save, calibration and the point editor, and 
   const skip = page.getByRole('link', { name: 'Skip to the track' })
   await expect(skip).toBeFocused()
   await skip.press('Enter')
-  await expect(page.getByRole('region', { name: 'Track visual editor' })).toBeFocused()
-  const toolbar = page.getByRole('toolbar', { name: 'Editor tools' })
-  const firstTool = toolbar.getByRole('button', { name: 'Edit', exact: true })
+  await expect(page.getByRole('region', { name: 'Track map' })).toBeFocused()
+  const toolbar = page.getByRole('toolbar', { name: 'Map tools' })
+  const firstTool = toolbar.getByRole('button', { name: 'Edit track', exact: true })
   await page.keyboard.press('Tab')
   await expect(firstTool).toBeFocused()
   const header = await page.getByRole('banner').boundingBox()
   const tool = await firstTool.boundingBox()
   expect(tool!.y).toBeGreaterThanOrEqual(header!.y + header!.height)
 
+  // The table is worked from the keyboard too: a row, and both ways to take it.
+  await tabTo(page, page.getByRole('button', { name: 'Watch the lap' }))
+  await tabTo(page, page.getByRole('button', { name: 'Show corner 1 on the map' }))
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.braking-table tbody tr').first()).toHaveClass(/\bactive\b/)
+  await tabTo(page, page.getByRole('button', { name: 'Copy', exact: true }))
+  await tabTo(page, page.getByRole('button', { name: 'Print', exact: true }))
+
   await tabTo(page, page.getByRole('button', { name: 'Save', exact: true }))
 
   // An image brings up the fields that calibrate it without the two-click
   // canvas gesture. The file picker it opens belongs to the browser, so the
   // file goes straight to the input once the button is shown to be reachable.
-  await tabTo(page, page.getByRole('button', { name: 'Track image', exact: true }))
+  await tabTo(page, page.getByRole('button', { name: 'Photo or map', exact: true }))
   await page.getByLabel('Import track image').setInputFiles({
     name: 'track.png',
     mimeType: 'image/png',
@@ -194,15 +240,15 @@ test('Tab reaches the canvas tools, Save, calibration and the point editor, and 
 
   // The point editor is closed by default; its fields are only reachable once
   // the keyboard has opened it.
-  await tabTo(page, page.locator('summary', { hasText: 'Edit point by coordinates' }))
+  await tabTo(page, page.locator('summary', { hasText: 'Name and coordinates' }))
   await page.keyboard.press('Enter')
   await tabTo(page, page.getByRole('combobox', { name: 'Point', exact: true }))
   await tabTo(page, page.getByRole('spinbutton', { name: 'Point 1 · X' }))
   await tabTo(page, page.getByRole('spinbutton', { name: 'Point 1 · Y' }))
   await tabTo(page, page.getByRole('button', { name: 'Remove point 1' }))
 
-  // Every canvas tool, Calibrate included now that there is an image.
-  for (const name of ['Edit', 'Point', 'Move', 'Calibrate', 'Fit', 'Animate']) {
+  // Every editing tool, Calibrate included now that there is an image.
+  for (const name of ['Drag points', 'Add point', 'Calibrate', 'Fit', 'Done']) {
     await tabTo(page, toolbar.getByRole('button', { name, exact: true }))
   }
 })

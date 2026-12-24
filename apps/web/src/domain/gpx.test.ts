@@ -50,6 +50,11 @@ describe('parseCsvLatLon', () => {
     expect(parseCsvLatLon(csv)).toHaveLength(9)
   })
 
+  it('refuses more points than a session holds', () => {
+    const rows = 'lat,lon\n' + '-22.52,-47.39\n'.repeat(GPS_LIMITS.maxPointsRaw + 1)
+    expect(() => parseCsvLatLon(rows)).toThrow('imports.tooManyPoints')
+  })
+
   it('rejects rows without numeric coordinates', () => {
     const csv = ['-22.52,-47.39', 'garbage,row'].join('\n')
     expect(() => parseCsvLatLon(csv)).toThrow('imports.csvInvalidRow')
@@ -172,6 +177,23 @@ describe('a GPS trace this app is willing to read', () => {
     const justUnder = 'é'.repeat(Math.floor(GPS_LIMITS.uploadBytes / 2) + 1)
     expect(justUnder.length).toBeLessThan(GPS_LIMITS.uploadBytes)
     expect(() => parseGpsFile('trace.gpx', justUnder)).toThrow('imports.gpsTooLarge')
+  })
+
+  it.each([
+    ['tags that are never closed', (chars: number) => '<gpx ' + '<trkpt '.repeat(chars / 7)],
+    ['tags with nothing in them', (chars: number) => '<gpx>' + '<trkpt>'.repeat(chars / 7)],
+    [
+      'times that are all blanks',
+      (chars: number) =>
+        '<gpx>' + `<trkpt lat="1" lon="1"><time>${' '.repeat(3900)}</trkpt>`.repeat(chars / 3936),
+    ],
+  ])('answers for eight megabytes of %s, quickly', (_, fileOf) => {
+    // The first of these took 43 s at half a megabyte: every tag was looked for
+    // the end of all the way down the file. All three take under 0.2 s now.
+    const file = fileOf(8 * 1024 * 1024)
+    const started = performance.now()
+    expect(() => parseGpsFile('trace.gpx', file)).toThrow(/^imports\./)
+    expect(performance.now() - started).toBeLessThan(5_000)
   })
 
   it('still reads a trace within the limit', () => {
