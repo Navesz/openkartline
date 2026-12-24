@@ -1,3 +1,5 @@
+import type { MessageKey } from '../i18n/messages'
+
 /**
  * The real circuits the picker offers: what each is called and where it is.
  *
@@ -16,6 +18,8 @@ export interface Circuit {
   name: string
   /** ISO 3166-1, which the browser turns into a country name in either language. */
   country: string
+  /** What somebody who races there has to be told before they read the lap time. */
+  note?: MessageKey
 }
 
 export const CIRCUITS: Record<string, Circuit> = {
@@ -44,7 +48,11 @@ export const CIRCUITS: Record<string, Circuit> = {
   taruma: { name: 'Kartódromo de Tarumã', country: 'BR' },
   varennes: { name: 'Circuit Jean Brun, Varennes-sur-Allier', country: 'FR' },
   viterbo: { name: 'Leopard Circuit, Viterbo', country: 'IT' },
-  voltaRedonda: { name: 'Kartódromo Internacional de Volta Redonda', country: 'BR' },
+  voltaRedonda: {
+    name: 'Kartódromo Internacional de Volta Redonda (traçado curto)',
+    country: 'BR',
+    note: 'panel.shortLayout',
+  },
   wackersdorf: { name: 'ProKart Raceland, Wackersdorf', country: 'DE' },
   zuera: { name: 'Circuito Internacional de Zuera', country: 'ES' },
 }

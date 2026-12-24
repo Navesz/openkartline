@@ -1,7 +1,7 @@
 {
   "schema_version": "0.2.0",
   "project": {
-    "name": "Kartódromo Internacional de Volta Redonda",
+    "name": "Kartódromo Internacional de Volta Redonda (traçado curto)",
     "created_at": "2026-08-10T00:00:00.000Z",
     "updated_at": "2026-08-10T00:00:00.000Z"
   },
