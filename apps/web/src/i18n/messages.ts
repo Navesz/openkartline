@@ -6,6 +6,7 @@ import { playback } from './messages/playback'
 import { presets } from './messages/presets'
 import { project } from './messages/project'
 import { results } from './messages/results'
+import { search } from './messages/search'
 import { share } from './messages/share'
 import { validation } from './messages/validation'
 
@@ -20,6 +21,7 @@ export const MESSAGES = {
   ...presets,
   ...project,
   ...results,
+  ...search,
   ...share,
   ...validation,
 }
