@@ -115,7 +115,8 @@ export function drivenSession(
     log(onTrack(entersAt + step / hz, (pitM * step) / (outS * hz)))
   for (let step = 0; step < parkedS * hz; step += 1) log(onTrack(entersAt + outS, pitM))
 
-  return { points, lapTimeS, lengthM: trackLengthM }
+  // The path of a lap, before anybody swung to either side of it.
+  return { points, lapTimeS, lengthM: trackLengthM, path: samples.map(({ position }) => position) }
 }
 
 export function asGpx(points: LoggedPoint[], { times = true } = {}): string {

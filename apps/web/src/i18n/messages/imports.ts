@@ -9,6 +9,11 @@ export const imports = defineMessages({
     en: 'Line {line} of the CSV does not contain a numeric "lat,lon".',
     'pt-BR': 'Linha {line} do CSV não contém "lat,lon" numérico.',
   },
+  'imports.csvColumns': {
+    en: 'The CSV does not say which columns hold the position. Give it a first line of names with "lat" and "lon" in it, and "time" if it has one.',
+    'pt-BR':
+      'O CSV não diz quais colunas têm a posição. Coloque uma primeira linha com os nomes, entre eles "lat" e "lon", e "time" se houver.',
+  },
   'imports.tooManyPoints': {
     en: '{source} exceeds the limit of {limit} points.',
     'pt-BR': 'O {source} excede o limite de {limit} pontos.',
@@ -40,6 +45,12 @@ export const imports = defineMessages({
     en: 'This file seems to contain several laps, but they could not be told apart. Cut one lap out of it and import that.',
     'pt-BR':
       'Este arquivo parece conter várias voltas, mas não foi possível separá-las. Recorte uma volta e importe só ela.',
+  },
+  // Bad reception, or a track with a bridge: from the file they look the same.
+  'imports.lapCrosses': {
+    en: 'There are laps in this file, but their path crosses over itself, so no lap can be solved on it. Most often the positions jump around too much. A track with a bridge looks like this too.',
+    'pt-BR':
+      'Há voltas neste arquivo, mas o caminho cruza sobre si mesmo, então não dá para calcular uma volta nele. Quase sempre são posições que pulam demais. Uma pista com viaduto também fica assim.',
   },
   'imports.simplifiedTooFewPoints': {
     en: 'The simplified track log has fewer than 4 points; record a complete lap.',

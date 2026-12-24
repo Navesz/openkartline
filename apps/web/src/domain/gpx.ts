@@ -1,5 +1,6 @@
 import { distance, resampleClosed, segmentsIntersect, signedArea, toCentimetre } from './geometry'
-import { bestTimeS, splitLaps, typicalLap, type TracePoint } from './sessionLaps'
+import { readCsv, type LatLon } from './gpsCsv'
+import { bestTimeS, middleLap, splitLaps, type TracePoint } from './sessionLaps'
 import type { Direction, Point } from './types'
 import { LocalisedError } from './localisedError'
 import { INPUT_LIMITS } from './validation'
@@ -17,7 +18,7 @@ export interface GpsTrack {
   direction: Direction
   pointCountRaw: number
   lengthM: number
-  /** Complete laps in the file. The centreline is one of them. */
+  /** Complete laps in the file. The centreline is the middle of the ones nobody stopped on. */
   laps: number
   /** `null` when the file has no times. */
   driven: DrivenLap | null
@@ -46,14 +47,13 @@ export const GPS_LIMITS = {
    * more; a run down the pit lane and back encloses the gap between the two.
    */
   minAreaPerMetre: 3,
+  /**
+   * Average speeds between which a lap time can be one, in m/s. A clock that
+   * gives anything else counts something other than seconds.
+   */
+  minAverageMps: 2,
+  maxAverageMps: 70,
 } as const
-
-interface LatLon {
-  lat: number
-  lon: number
-  /** Seconds since 1970, when the file says. */
-  timeS?: number
-}
 
 /**
  * Track points from a GPX document: every `trkpt`, in document order.
@@ -66,18 +66,24 @@ export function parseGpx(text: string): LatLon[] {
   if (!/<gpx\b/i.test(text) || !/<trkpt\b/i.test(text))
     throw new LocalisedError({ key: 'imports.gpxNoPoints' })
   const points: LatLon[] = []
-  const tagPattern = /<trkpt\b([^>]*)>/gi
+  // Up to the next `<`, which XML does not allow inside a tag. Without that, a
+  // file of tags that are never closed is read to its end once for each of them.
+  const tagPattern = /<trkpt\b([^<>]*)>/gi
   const latPattern = /\blat\s*=\s*["']([^"']+)["']/i
   const lonPattern = /\blon\s*=\s*["']([^"']+)["']/i
-  const timePattern = /<time>\s*([^<]{1,40})<\/time>/i
-  const tags = [...text.matchAll(tagPattern)]
+  const timePattern = /<time>([^<]{1,80})<\/time>/i
+  const tags: RegExpMatchArray[] = []
+  for (const tag of text.matchAll(tagPattern)) {
+    tags.push(tag)
+    if (tags.length > GPS_LIMITS.maxPointsRaw) throw tooManyPoints('GPX')
+  }
   tags.forEach((tag, index) => {
     const attrs = tag[1] ?? ''
     const lat = Number(attrs.match(latPattern)?.[1])
     const lon = Number(attrs.match(lonPattern)?.[1])
     // What belongs to a point is cut out before it is searched, so a file of
     // points without a time is still read once and not once per point.
-    const from = tag.index + tag[0].length
+    const from = tag.index! + tag[0].length
     const inside = text.slice(from, Math.min(tags[index + 1]?.index ?? text.length, from + MAX_POINT_CHARS))
     const time = inside.split('</trkpt', 1)[0].match(timePattern)
     const timeS = time ? Date.parse(time[1].trim()) / 1000 : NaN
@@ -102,30 +108,16 @@ const MIN_SESSION_POINTS = 40
 /** How much of the text after a `<trkpt>` tag is searched for its time. */
 const MAX_POINT_CHARS = 4_000
 
-/** Track points from CSV rows of `lat,lon` (an optional header is skipped). */
+/** Track points from a CSV file; see `readCsv` for how its columns are found. */
 export function parseCsvLatLon(text: string): LatLon[] {
-  const points: LatLon[] = []
-  text.split(/\r?\n/).forEach((line, index) => {
-    const trimmed = line.trim()
-    if (!trimmed) return
-    const columns = trimmed.split(/[;,\t]/).map((column) => column.trim())
-    const lat = Number(columns[0])
-    const lon = Number(columns[1])
-    if (Number.isNaN(lat) || Number.isNaN(lon)) {
-      if (index === 0 && /[a-z]/i.test(trimmed)) return // header row
-      throw new LocalisedError({ key: 'imports.csvInvalidRow', params: { line: index + 1 } })
-    }
-    points.push({ lat, lon })
-  })
-  return validatedLatLon(points, 'CSV')
+  return validatedLatLon(readCsv(text, GPS_LIMITS.maxPointsRaw), 'CSV')
 }
 
+const tooManyPoints = (source: string) =>
+  new LocalisedError({ key: 'imports.tooManyPoints', params: { source, limit: GPS_LIMITS.maxPointsRaw } })
+
 function validatedLatLon(points: LatLon[], source: string): LatLon[] {
-  if (points.length > GPS_LIMITS.maxPointsRaw)
-    throw new LocalisedError({
-      key: 'imports.tooManyPoints',
-      params: { source, limit: GPS_LIMITS.maxPointsRaw },
-    })
+  if (points.length > GPS_LIMITS.maxPointsRaw) throw tooManyPoints(source)
   const usable = points.filter(
     (point) =>
       Number.isFinite(point.lat) &&
@@ -225,12 +217,14 @@ function handCutTimeS(trace: TracePoint[], lengthM: number): number | null {
 }
 
 /**
- * Whether the line crosses itself more often than one lap could. A lap whose
- * ends overlap crosses once or twice, which can be put right by hand. Several
- * laps laid over each other cross all the way round, and "the centreline
- * crosses itself" would not say why.
+ * How often one lap cut by hand may cross itself. When its ends overlap it does
+ * so once or twice, which can be put right by hand. Several laps laid over each
+ * other cross all the way round, and "the centreline crosses itself" would not
+ * say why.
  */
-function crossesAllOver(centerline: Point[]): boolean {
+const HAND_CUT_CROSSINGS = 3
+
+function crossesMoreThan(times: number, centerline: Point[]): boolean {
   if (centerline.length > INPUT_LIMITS.controlPointsMax) return true
   const count = centerline.length
   let crossings = 0
@@ -239,15 +233,15 @@ function crossesAllOver(centerline: Point[]): boolean {
       if (i === 0 && j === count - 1) continue
       if (segmentsIntersect(centerline[i], centerline[i + 1], centerline[j], centerline[(j + 1) % count]))
         crossings += 1
-      if (crossings > 3) return true
+      if (crossings > times) return true
     }
   return false
 }
 
 /**
- * GPS trace to a track centerline: project, find the laps, take one, simplify
- * it, and detect travel direction from the signed area (GPS loggers record the
- * direction actually driven).
+ * GPS trace to a track centerline: project, find the laps, take the middle of
+ * them, and detect travel direction from the signed area (GPS loggers record
+ * the direction actually driven).
  */
 export function gpsToTrack(points: LatLon[]): GpsTrack {
   const trace: TracePoint[] = latLonToMetric(points).map((point, index) => ({
@@ -255,7 +249,7 @@ export function gpsToTrack(points: LatLon[]): GpsTrack {
     timeS: points[index].timeS ?? null,
   }))
   const laps = splitLaps(trace)
-  const ring = laps.length ? typicalLap(laps).points : wholeTrace(trace)
+  const ring = laps.length ? middleLap(laps) : wholeTrace(trace)
   const lengthM = ring.reduce(
     (sum, point, index) => sum + distance(point, ring[(index + 1) % ring.length]),
     0,
@@ -275,8 +269,15 @@ export function gpsToTrack(points: LatLon[]): GpsTrack {
       : simplifyClosedTrack(ring, GPS_LIMITS.simplifyToleranceM)
   ).map(toCentimetre)
   if (centerline.length < 4) throw new LocalisedError({ key: 'imports.simplifiedTooFewPoints' })
-  if (!laps.length && crossesAllOver(centerline)) throw new LocalisedError({ key: 'imports.severalLaps' })
-  const timeS = laps.length ? bestTimeS(laps) : handCutTimeS(trace, lengthM)
+  if (!laps.length && crossesMoreThan(HAND_CUT_CROSSINGS, centerline))
+    throw new LocalisedError({ key: 'imports.severalLaps' })
+  // The laps are cut where they repeat, so nothing overlaps at the ends: this
+  // one cannot be solved, and must not replace a lap that was.
+  if (laps.length && crossesMoreThan(0, centerline)) throw new LocalisedError({ key: 'imports.lapCrosses' })
+  const measuredS = laps.length ? bestTimeS(laps) : handCutTimeS(trace, lengthM)
+  const averageMps = lengthM / (measuredS ?? NaN)
+  const timeS =
+    averageMps >= GPS_LIMITS.minAverageMps && averageMps <= GPS_LIMITS.maxAverageMps ? measuredS : null
   return {
     centerline,
     direction: signedArea(centerline) > 0 ? 'counterclockwise' : 'clockwise',

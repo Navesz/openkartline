@@ -1,4 +1,4 @@
-import { distance } from './geometry'
+import { distance, normalAt, resampleClosed } from './geometry'
 import type { Point } from './types'
 
 /** A logged position: where, and when in seconds if the file said. */
@@ -43,6 +43,16 @@ const GATES = 160
 const GATE_STRAIGHT_M = 20
 /** The end of a lap is led back to its start over this much road. */
 const SEAM_M = 60
+/**
+ * Half of the stretch a logged position is steadied over, at the top speed of
+ * the session. Shorter in the corners, where the kart is slower, which is where
+ * a long one would cut them.
+ */
+const STEADY_M = 8
+/** Past this many points to either side a file is a parked logger, not a fast one. */
+const MOST_TO_A_SIDE = 60
+/** A lap this much slower than the best one stopped somewhere, or went through the pits. */
+const FLYING = 1.2
 
 interface Station extends TracePoint {
   /** Distance along the trace. */
@@ -57,6 +67,72 @@ const between = (from: TracePoint, to: TracePoint, ratio: number): TracePoint =>
   y: from.y + (to.y - from.y) * ratio,
   timeS: from.timeS === null || to.timeS === null ? null : from.timeS + (to.timeS - from.timeS) * ratio,
 })
+
+/**
+ * The value at 0 of the parabola that lies closest to values at whole steps
+ * around it. A mean would pull every corner inwards; this follows the bend.
+ */
+function parabolaAtZero(steps: number[], values: number[]): number {
+  let [n, s1, s2, s3, s4, v0, v1, v2] = [0, 0, 0, 0, 0, 0, 0, 0]
+  steps.forEach((step, index) => {
+    const square = step * step
+    n += 1
+    s1 += step
+    s2 += square
+    s3 += square * step
+    s4 += square * square
+    v0 += values[index]
+    v1 += values[index] * step
+    v2 += values[index] * square
+  })
+  const determinant = n * (s2 * s4 - s3 * s3) - s1 * (s1 * s4 - s2 * s3) + s2 * (s1 * s3 - s2 * s2)
+  return (v0 * (s2 * s4 - s3 * s3) - s1 * (v1 * s4 - v2 * s3) + s2 * (v1 * s3 - v2 * s2)) / determinant
+}
+
+/** How many points to either side make up the stretch a position is steadied over. */
+function pointsToASide(trace: TracePoint[]): number {
+  for (let step = 1; step <= Math.min(MOST_TO_A_SIDE, trace.length - 1); step += 1) {
+    const hops = trace.slice(step).map((point, index) => distance(trace[index], point))
+    // The fast end of the session, so that a long wait in the pits does not count.
+    const fast = hops.sort((a, b) => a - b)[Math.floor(hops.length * 0.95)]
+    if (fast >= STEADY_M) return step
+  }
+  return 0
+}
+
+/**
+ * The trace without the jitter of a receiver that logs many times a second.
+ *
+ * Each position is read off the parabola through its neighbours. Left in, half
+ * a metre of jitter at 25 points a second is a zigzag twice as long as the
+ * track, and it is what made a lap cross itself.
+ */
+function steadied(trace: TracePoint[]): TracePoint[] {
+  const reach = pointsToASide(trace)
+  if (reach < 2) return trace
+  // A hop this long at this rate is a hole in the recording: nothing beyond it is a neighbour.
+  const broken = trace.map((point, index) => index > 0 && distance(trace[index - 1], point) > STEADY_M)
+  return trace.map((point, index) => {
+    let from = index
+    while (from > 0 && index - from < reach && !broken[from]) from -= 1
+    let to = index
+    while (to < trace.length - 1 && to - index < reach && !broken[to + 1]) to += 1
+    if (to - from < 4) return point
+    const near = trace.slice(from, to + 1)
+    const steps = near.map((_, offset) => from + offset - index)
+    return {
+      ...point,
+      x: parabolaAtZero(
+        steps,
+        near.map(({ x }) => x),
+      ),
+      y: parabolaAtZero(
+        steps,
+        near.map(({ y }) => y),
+      ),
+    }
+  })
+}
 
 /** The middle of the points logged over each stretch of the given length. */
 function averaged(trace: TracePoint[], stretchM: number): TracePoint[] {
@@ -263,7 +339,7 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[(values.l
  */
 export function splitLaps(trace: TracePoint[]): SessionLap[] {
   if (trace.length < 2) return []
-  const stations = stationsOf(trace)
+  const stations = stationsOf(steadied(trace))
   const near = placeIndex(stations)
   const driving = stations.map((_, index) => isDriving(stations, index))
   const returns = returnDistances(stations, driving, near)
@@ -310,15 +386,73 @@ export function splitLaps(trace: TracePoint[]): SessionLap[] {
     .filter(({ points: [start, ...rest] }) => rest.some((point) => distance(start, point) > LEAST_REACH_M))
 }
 
-/**
- * The lap to take the shape from: the one of middling length, among those not
- * slowed by a stop. A lap through the pits can be as long as any other.
- */
-export function typicalLap(laps: SessionLap[]): SessionLap {
+/** The laps nobody stopped on. One through the pits can be as long as any other. */
+function flyingLaps(laps: SessionLap[]): SessionLap[] {
   const best = bestTimeS(laps)
-  const flying = best === null ? laps : laps.filter((lap) => lap.timeS !== null && lap.timeS <= best * 1.2)
-  const middle = median(flying.map((lap) => lap.lengthM))
-  return flying.find((lap) => lap.lengthM === middle)!
+  return best === null ? laps : laps.filter(({ timeS }) => timeS !== null && timeS <= best * FLYING)
+}
+
+/** How far to the left of a place, across a heading, a lap goes past it. `null` when it does not. */
+function offsetAt(at: Point, left: Point, lap: Point[], progress: number): number | null {
+  const reach = Math.ceil(lap.length / 10)
+  const middle = Math.round(progress * lap.length)
+  let nearest: { away: number; offset: number } | null = null
+  for (let index = middle - reach; index <= middle + reach; index += 1) {
+    const from = lap[(index + lap.length) % lap.length]
+    const to = lap[(index + 1 + lap.length) % lap.length]
+    const [dx, dy] = [to.x - from.x, to.y - from.y]
+    const along = ((at.x - from.x) * dx + (at.y - from.y) * dy) / (dx * dx + dy * dy || 1)
+    const ratio = Math.max(0, Math.min(1, along))
+    const x = from.x + dx * ratio - at.x
+    const y = from.y + dy * ratio - at.y
+    const away = Math.hypot(x, y)
+    if (!nearest || away < nearest.away) nearest = { away, offset: x * left.x + y * left.y }
+  }
+  return nearest && nearest.away <= SAME_PLACE_M ? nearest.offset : null
+}
+
+/**
+ * The path most of the laps took: at every place round the track, the one with
+ * as many laps to its left as to its right.
+ *
+ * One lap carries the wander the receiver had that minute, and whatever
+ * happened on it. The middle of several has less of the first and none of the
+ * second.
+ */
+export function middleLap(laps: SessionLap[]): Point[] {
+  const flying = flyingLaps(laps)
+  const typicalM = median(flying.map((lap) => lap.lengthM))
+  const typical = flying.find((lap) => lap.lengthM === typicalM)!
+  let path = resampleClosed(typical.points, Math.round(typicalM / STATION_M))
+  // Twice: the second time, "left" is read off a path already better than one lap.
+  for (let round = 0; round < 2; round += 1) {
+    const start = path
+    path = start.map((at, index) => {
+      const left = normalAt(start, index)
+      const offsets = flying
+        .map(({ points }) => offsetAt(at, left, points, index / start.length))
+        .filter((offset) => offset !== null)
+        .sort((a, b) => a - b)
+      const middle = offsets.length
+        ? (offsets[(offsets.length - 1) >> 1] + offsets[offsets.length >> 1]) / 2
+        : 0
+      return { x: at.x + left.x * middle, y: at.y + left.y * middle }
+    })
+  }
+  const steps = [-2, -1, 0, 1, 2]
+  return path.map((_, index) => {
+    const near = steps.map((step) => path[(index + step + path.length) % path.length])
+    return {
+      x: parabolaAtZero(
+        steps,
+        near.map(({ x }) => x),
+      ),
+      y: parabolaAtZero(
+        steps,
+        near.map(({ y }) => y),
+      ),
+    }
+  })
 }
 
 /** The quickest lap by the logger's clock, or `null` when it kept none. */

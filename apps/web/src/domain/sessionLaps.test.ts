@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { asGpx, drivenSession, logged, normalFrom, randomFrom, type LoggedPoint } from '../test/session'
-import { catmullRomClosed, pathLength, resampleClosed, signedArea } from './geometry'
+import { catmullRomClosed, distance, normalAt, pathLength, resampleClosed, signedArea } from './geometry'
 import { gpsToTrack, parseGpsFile, type GpsTrack } from './gpx'
 import { DEFAULT_KART, PRESETS } from './presets'
 import { splitLaps } from './sessionLaps'
@@ -16,6 +16,28 @@ function centreOf(key: string): Point[] {
 }
 
 const lengthOf = (centerline: Point[]) => pathLength(catmullRomClosed(centerline))
+
+/** An imported centreline back where `logged` put the file it came from. */
+function whereDriven({ centerline }: GpsTrack, points: LoggedPoint[]): Point[] {
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+  const lat = mean(points.map((point) => point.lat))
+  const lon = mean(points.map((point) => point.lon))
+  const cos = (degrees: number) => Math.cos((degrees * Math.PI) / 180)
+  return centerline.map(({ x, y }) => ({
+    x: x * (cos(20) / cos(lat)) + (lon + 30) * 111_320 * cos(20),
+    y: y + (lat + 20) * 111_320,
+  }))
+}
+
+/** How far the worst point of an outline is from a path. */
+const farthestFrom = (path: Point[], outline: Point[]) =>
+  Math.max(...outline.map((point) => Math.min(...path.map((other) => distance(point, other)))))
+
+/** A session of points in metres, ten a second, with half a metre of error on each. */
+function tenASecond(path: Point[], seed: number, startS = 0): LoggedPoint[] {
+  const normal = normalFrom(seed)
+  return path.map(({ x, y }, index) => logged(x + normal() * 0.5, y + normal() * 0.5, startS + index / 10))
+}
 
 /** The lap the app would show for an imported trace, or what is wrong with it. */
 function solve({ centerline, direction }: GpsTrack) {
@@ -81,20 +103,114 @@ describe('a session of several laps', () => {
     expect(Math.abs(driven!.timeS - lapTimeS)).toBeLessThan(0.4)
   })
 
-  it('takes neither its shape nor its best time from the lap that went through the pits', () => {
-    // Two stints with a stop between them: the in-lap and the out-lap make one
-    // lap of nearly the right length, and minutes long.
-    const first = drivenSession(PRESETS.baltar, { laps: 2, parkedS: 60, seed: 4 })
-    const second = drivenSession(PRESETS.baltar, { laps: 2, parkedS: 60, seed: 5 })
-    const later = first.points.at(-1)!.timeS + 1 - second.points[0].timeS
-    const session = [
-      ...first.points,
-      ...second.points.map((point) => ({ ...point, timeS: point.timeS + later })),
-    ]
+  it('takes neither its shape nor its best time from a lap that went through the pits', () => {
+    // One flying lap, and then in and out twice. A lap over a stop takes minutes
+    // and leaves the track by 25 m, but is within 3% of the right length, and
+    // here there are two of them to one that is good.
+    const stints = [1, 0, 0].map((laps, index) =>
+      drivenSession(PRESETS.genk, { laps, parkedS: 60, seed: index + 4 }),
+    )
+    let clockS = 0
+    const session = stints.flatMap(({ points }) => {
+      const stint = points.map((point) => ({ ...point, timeS: point.timeS - points[0].timeS + clockS }))
+      clockS = stint.at(-1)!.timeS + 1
+      return stint
+    })
     const imported = gpsToTrack(session)
-    expect(imported.laps).toBeGreaterThanOrEqual(4)
-    expect(Math.abs(imported.driven!.timeS - first.lapTimeS)).toBeLessThan(0.4)
-    expect(Math.abs(lengthOf(imported.centerline) / first.lengthM - 1)).toBeLessThan(0.02)
+    expect(imported.laps).toBe(3)
+    expect(Math.abs(imported.driven!.timeS - stints[0].lapTimeS)).toBeLessThan(0.4)
+    expect(farthestFrom(stints[0].path, whereDriven(imported, session))).toBeLessThan(5)
+  })
+
+  it.each([
+    [10, 1.5, 1],
+    [25, 1.5, 1],
+    [1, 2, 2],
+  ])('keeps its shape at %i points a second with %f m of error on each', (hz, noiseM, driftM) => {
+    // Read point by point, the first came in 15% to 20% too long and off the
+    // edge, and the second as a lap that crossed itself.
+    for (const key of ['genk', 'larkhall', 'voltaRedonda']) {
+      const session = drivenSession(PRESETS[key], { laps: 5, hz, noiseM, driftM, seed: 7 })
+      const imported = gpsToTrack(session.points)
+      expect(imported.laps, key).toBe(5)
+      expect(Math.abs(lengthOf(imported.centerline) / session.lengthM - 1), key).toBeLessThan(0.035)
+      expect(farthestFrom(session.path, whereDriven(imported, session.points)), key).toBeLessThan(
+        hz > 1 ? 3 : 6,
+      )
+      expect(solve(imported).edgeGapM, key).toBeGreaterThan(0.1)
+    }
+  })
+
+  it('is drawn down the middle of its laps, not along any one of them', () => {
+    // Four laps on the line, and one a car's length wide of it all the way round.
+    const centre = centreOf('adria')
+    const wide = centre.map((point, index) => {
+      const left = normalAt(centre, index)
+      return { x: point.x + left.x * 4, y: point.y + left.y * 4 }
+    })
+    const session = tenASecond([centre, wide, centre, centre, centre].flat(), 2)
+    expect(farthestFrom(centre, whereDriven(gpsToTrack(session), session))).toBeLessThan(1.5)
+  })
+
+  it('is not cut at a hole in the recording', () => {
+    // A lap up to a pause on the only straight, and another one after it. Cut
+    // in the pause, where the road is straightest, each of them would have a
+    // part of those five minutes in it, and no lap would be left to time.
+    const straight = Array.from({ length: 80 }, (_, step) => ({ x: step * 1.5 - 60, y: 0 }))
+    const arc = Array.from({ length: 280 }, (_, step) => {
+      const angle = -Math.PI / 2 + Math.asin(0.6) + ((step + 0.5) / 280) * 2 * (Math.PI - Math.asin(0.6))
+      return { x: 100 * Math.cos(angle), y: 80 + 100 * Math.sin(angle) }
+    })
+    const lap = [...straight, ...arc]
+    const at = (path: Point[], startS: number) =>
+      path.map(({ x, y }, index) => logged(x, y, startS + index / 10))
+    const session = [
+      ...at([...lap.slice(-1), ...lap, ...lap.slice(0, 20)], 0),
+      ...at([...lap.slice(60), ...lap, ...lap.slice(0, 1)], 339),
+    ]
+    const { driven } = gpsToTrack(session)
+    expect(Math.abs(driven!.timeS - lap.length / 10)).toBeLessThan(0.4)
+  })
+
+  it('has no step where a lap ends, when the receiver wandered in the meantime', () => {
+    // Every lap is logged four metres further east than the one before, so each
+    // of them ends four metres to one side of where it began.
+    const centre = centreOf('voltaRedonda')
+    const trace = [...centre, ...centre, ...centre, ...centre.slice(0, centre.length / 2)].map(
+      ({ x, y }, index) => ({ x: x + (4 * index) / centre.length, y, timeS: null }),
+    )
+    const laps = splitLaps(trace)
+    expect(laps).toHaveLength(3)
+    for (const { points } of laps) {
+      const heading = (from: number, to: number) => {
+        const [a, b] = [points.at(from)!, points.at(to)!]
+        return Math.atan2(b.y - a.y, b.x - a.x)
+      }
+      // Into the line, over it, and on. The lap is cut on a straight.
+      for (const turn of [heading(-1, 1) - heading(-3, -1), heading(1, 3) - heading(-1, 1)])
+        expect(Math.cos(turn)).toBeGreaterThan(0.97)
+    }
+  })
+
+  it('is found where the road out and the road back are side by side', () => {
+    // Two straights 8.5 m apart, one each way, with a loop at either end: from
+    // most of the lap the kart is back in the same place long before it is round.
+    const loop = (x: number, from: number) =>
+      Array.from({ length: 24 }, (_, step) => {
+        const angle = from - ((step + 1) * 2 * Math.PI * 0.86) / 25
+        return { x: x + 9.5 * Math.cos(angle), y: 4.25 + 9.5 * Math.sin(angle) }
+      })
+    const straight = (y: number, back: boolean) =>
+      Array.from({ length: 180 }, (_, step) => ({ x: back ? 270 - step * 1.5 : step * 1.5, y }))
+    const lap = [
+      ...straight(8.5, false),
+      ...loop(278.5, Math.PI * 0.86),
+      ...straight(0, true),
+      ...loop(-8.5, -Math.PI * 0.14),
+    ]
+    const { laps, lengthM } = gpsToTrack(tenASecond([...lap, ...lap, ...lap.slice(0, lap.length / 2)], 6))
+    expect(laps).toBe(2)
+    expect(Math.abs(lengthM / pathLength(lap) - 1)).toBeLessThan(0.03)
   })
 
   it('has no driven time when the file has none, or not for every point', () => {
@@ -184,6 +300,17 @@ describe('a file with no lap in it', () => {
   it('says so for a kart that never left its stand', () => {
     const parked = Array.from({ length: 5_000 }, (_, index) => near(normal() * 1.5, normal() * 1.5, index))
     expect(failure(parked)).toBe('imports.noLoop')
+  })
+
+  it('refuses laps that cross over themselves, and says what that can be', () => {
+    // An eight, with one loop larger than the other: a bridge, or a receiver
+    // that had lost its bearings. Either way no lap can be solved on it.
+    const eight = Array.from({ length: 700 }, (_, index) => {
+      const angle = (index * 2 * Math.PI) / 700
+      const size = Math.cos(angle) > 0 ? 160 : 90
+      return { x: size * Math.cos(angle), y: size * Math.sin(angle) * Math.cos(angle) }
+    })
+    expect(failure(tenASecond([eight, eight, eight].flat(), 8))).toBe('imports.lapCrosses')
   })
 
   it('says there seem to be several laps when they do not lie over each other', () => {
