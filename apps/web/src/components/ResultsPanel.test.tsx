@@ -212,6 +212,31 @@ describe('what the lap time is worth', () => {
     expect(container.querySelector('.assumptions')).toHaveTextContent(/simplified model/i)
   })
 
+  it('never says the line fits when the kart hangs over the edge', () => {
+    // The panel used to answer its own warning with "stays on the track".
+    const over: SimulationResult = {
+      ...result,
+      edgeGapM: -0.12,
+      warnings: [
+        { key: 'project.warningOverEdge', params: { overlap: 12 } },
+        { key: 'project.warningNotConverged' },
+        { key: 'project.warningMvpEstimate' },
+      ],
+    }
+    for (const [locale, warning, contradiction] of [
+      ['en', /hangs 12 cm over the edge/i, /stays on the track|cm from the edge/i],
+      ['pt-BR', /passa 12 cm da borda/i, /dentro da pista|cm da borda/i],
+    ] as const) {
+      localStorage.setItem('okl.locale', locale)
+      const { container, unmount } = renderPanel({ result: over })
+      const open = container.querySelector('.urgent-notes')!
+      expect(open).toHaveTextContent(warning)
+      open.remove()
+      expect(container).not.toHaveTextContent(contradiction)
+      unmount()
+    }
+  })
+
   it('has no warning to show on a shipped circuit', () => {
     const { container } = renderPanel()
     expect(container.querySelector('.urgent-notes')).toBeNull()

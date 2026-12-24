@@ -15,8 +15,8 @@ export const results = defineMessages({
   // is not the fastest one.
   'results.smoothBaseline': { en: 'smooth baseline', 'pt-BR': 'linha-base suave' },
   'results.baselineNote': {
-    en: 'A smooth line that stays on the track. Not the fastest one.',
-    'pt-BR': 'Uma linha suave que fica dentro da pista. Não é a mais rápida.',
+    en: 'The smoothest line the solver found, not the fastest.',
+    'pt-BR': 'A linha mais suave que o solver achou, não a mais rápida.',
   },
   'results.kartLine': {
     en: '{power} hp, {mass} kg with driver, grip {grip}',

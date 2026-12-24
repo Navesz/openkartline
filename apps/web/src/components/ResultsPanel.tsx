@@ -173,7 +173,10 @@ export function ResultsPanel({
               spacing: n(result.trackLengthM / result.samples.length, 1),
             })}
           </li>
-          {result.edgeGapM !== null && <li>{t('results.edgeGapNote', { gap: n(result.edgeGapM * 100) })}</li>}
+          {/* Over the edge there is no distance to give, and the warning above says so. */}
+          {result.edgeGapM !== null && result.edgeGapM >= 0 && (
+            <li>{t('results.edgeGapNote', { gap: n(result.edgeGapM * 100) })}</li>
+          )}
           <li>{t('results.solverLabel', { solver: result.solver })}</li>
         </ul>
       </details>

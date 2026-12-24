@@ -100,18 +100,20 @@ export const project = defineMessages({
       'O motor de curvatura mínima não conseguiu resolver esta pista, então a volta foi estimada com o modelo de âncoras, mais grosseiro. Espere alguns por cento de diferença.',
   },
   'project.warningNotConverged': {
-    en: 'The line solver stopped at its iteration limit before it converged. The line stays on the track, but it is not the smoothest one there is.',
+    en: 'The line solver stopped at its iteration limit before it converged, so this is not the smoothest line there is.',
     'pt-BR':
-      'O solver da linha parou no limite de iterações, antes de convergir. A linha fica dentro da pista, mas não é a mais suave que existe.',
+      'O solver da linha parou no limite de iterações, antes de convergir, então esta não é a linha mais suave que existe.',
   },
   'project.warningEdgeGap': {
     en: 'The line comes within {gap} cm of the edge. Your margin asks for {margin} cm, and the solver could not keep it here.',
     'pt-BR':
       'A linha chega a {gap} cm da borda. Sua margem pede {margin} cm, e o solver não conseguiu mantê-la aqui.',
   },
+  // No "widen the track" or "lower the margin": tried on tracks that end up
+  // here, neither brings the kart back inside.
   'project.warningOverEdge': {
-    en: 'The kart would hang {overlap} cm over the edge on this line. Widen the track or lower the margin.',
+    en: 'On this line the kart hangs {overlap} cm over the edge: the solver could not keep it on the track. Look for a corner that is too tight.',
     'pt-BR':
-      'Nesta linha o kart passaria {overlap} cm para fora da borda. Aumente a largura da pista ou reduza a margem.',
+      'Nesta linha o kart passa {overlap} cm da borda: o solver não conseguiu mantê-lo na pista. Procure uma curva fechada demais.',
   },
 })
