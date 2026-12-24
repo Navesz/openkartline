@@ -81,9 +81,9 @@ export function CircuitPicker({ track, trackPresetKey, onPreset }: CircuitPicker
           <ChevronDown size={15} />
         </span>
       </label>
+      {note && <p className="circuit-note">{t(note)}</p>}
       {track.attribution && (
         <p className="track-attribution">
-          {note && `${t(note)} `}
           {t('panel.trackAttribution', { attribution: track.attribution })}
           {widthIsEstimate(track) && ` ${t('panel.widthEstimate', { width: n(track.widthM) })}`}
         </p>

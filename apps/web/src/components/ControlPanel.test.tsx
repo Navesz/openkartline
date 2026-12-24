@@ -756,7 +756,7 @@ describe('the track fields', () => {
     expect(credit).toHaveTextContent(/openstreetmap contributors/i)
     expect(credit).toHaveTextContent('The 8 m width is an estimate')
     // Its lap is 855 m long, and the circuit people race there is not.
-    expect(credit).toHaveTextContent('This is the short layout.')
+    expect(container.querySelector('.circuit-note')).toHaveTextContent('This is the short layout.')
     expect(PRESETS.voltaRedonda.name).toContain('(traçado curto)')
   })
 

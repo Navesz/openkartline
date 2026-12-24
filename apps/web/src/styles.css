@@ -448,6 +448,7 @@ input[type='number']::-webkit-outer-spin-button {
 .track-shape .input-with-unit input {
   padding-right: 1.9rem;
 }
+.circuit-note,
 .track-attribution,
 .preset-note,
 .background-status {
@@ -1546,6 +1547,11 @@ footer a {
   /* The map has its own, in one line. */
   .circuit .track-attribution {
     display: none;
+  }
+  /* Part of the title, for the one circuit that has something to say. */
+  .circuit-note {
+    margin: 0;
+    padding: 0 3rem 0.7rem var(--side);
   }
 
   /* Its children take their places in the column, the chart after the table. */
