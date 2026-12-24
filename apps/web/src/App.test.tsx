@@ -1567,7 +1567,7 @@ describe('on a phone', () => {
     await user.click(screen.getByRole('button', { name: 'Close this message' }))
     expect(bar()).toHaveClass('quiet')
     // Announced all the same, for whoever cannot see that the map changed.
-    await user.selectOptions(screen.getByLabelText('Circuit'), 'oval')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Circuit' }), 'oval')
     expect(bar()).toHaveClass('quiet')
     expect(container.querySelector('.run-message')).toHaveTextContent('Validation Oval loaded.')
     expect(screen.queryByRole('button', { name: 'Close this message' })).toBeNull()
