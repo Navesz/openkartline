@@ -52,8 +52,17 @@ export function startLabelSide(
   return left >= right ? 'left' : 'right'
 }
 
+/** Points along the start line, carried on past one end of it, at these distances. */
+export function pastTheLine(end: Point, other: Point, metres: number[]): Point[] {
+  const across = Math.max(1e-6, distance(end, other))
+  return metres.map((out) => ({
+    x: end.x + ((end.x - other.x) / across) * out,
+    y: end.y + ((end.y - other.y) / across) * out,
+  }))
+}
+
 /** Where to try a number, in its own radii: how far out from the road, and how far along it. */
-const OUT = [1.4, 2.6, 3.8]
+const OUT = [1.4, 2.6, 3.8, 5]
 const ALONG = [0, -1.9, 1.9, -3.8, 3.8]
 
 /**
@@ -62,7 +71,8 @@ const ALONG = [0, -1.9, 1.9, -3.8, 3.8]
  * Kart circuits fold back on themselves, so the free side of the road changes
  * from corner to corner. Each number tries the places above on both sides and
  * takes the first that is clear of every other piece of road, of the numbers
- * already placed and of the edge of the map; when none is, the clearest of them.
+ * already placed, of the marks at the start line and of the edge of the map; when
+ * none is, the clearest of them.
  *
  * `radiusM` is the size of a number at the current zoom, and `area` the map as
  * it is when the whole track is in view: against what is in view at the moment,
@@ -74,6 +84,7 @@ export function placeCornerLabels(
   halfWidthM: number,
   radiusM: number,
   area: MapArea,
+  startMarks: Point[] = [],
 ): CornerLabel[] {
   const count = samples.length
   if (count < 3) return []
@@ -104,6 +115,8 @@ export function placeCornerLabels(
         depthInside(position, area),
         ...samples.map((sample) => distance(sample.center, position) - halfWidthM),
         ...placed.map((other) => distance(other, position) - radiusM),
+        // The arrow and the letters of the word are about half as big as a number.
+        ...startMarks.map((mark) => distance(mark, position) - radiusM / 2),
       )
     let position = candidates[0]
     let room = roomAt(position)

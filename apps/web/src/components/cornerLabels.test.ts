@@ -4,7 +4,7 @@ import { distance } from '../domain/geometry'
 import { DEFAULT_KART, KART_PRESETS, PRESETS, toKartInput } from '../domain/presets'
 import { simulateInBrowser } from '../domain/simulator'
 import { stationCountFor } from '../domain/stations'
-import { placeCornerLabels, startLabelSide } from './cornerLabels'
+import { pastTheLine, placeCornerLabels, startLabelSide } from './cornerLabels'
 
 const laps = Object.entries(PRESETS).flatMap(([key, track]) =>
   [DEFAULT_KART, toKartInput(KART_PRESETS.senior)].flatMap((kart) =>
@@ -55,12 +55,35 @@ describe('where the corner numbers go', () => {
     },
   )
 
+  it('keep clear of the arrow and the word at the start line', () => {
+    // Le Mans on a phone: number 3 went on top of the arrow beside "Start".
+    const track = PRESETS.leMans
+    const settings = { safetyMarginM: 0.15, sampleCount: stationCountFor(track) }
+    const { samples } = simulateInBrowser({ track, kart: DEFAULT_KART, settings })
+    const area = { x: -150, y: -190, width: 300, height: 380 }
+    const radius = 7
+    const free = placeCornerLabels(lapCorners(samples), samples, 4, radius, area)
+    const mark = free[2].position
+    const nearest = (labels: typeof free) =>
+      Math.min(...labels.map((label) => distance(label.position, mark)))
+    expect(nearest(free)).toBe(0)
+    const kept = placeCornerLabels(lapCorners(samples), samples, 4, radius, area, [mark])
+    expect(nearest(kept)).toBeGreaterThan(radius * 1.4)
+  })
+
   it('has nowhere to put them without a lap', () => {
     expect(placeCornerLabels([], [], 4, 2, { x: 0, y: 0, width: 10, height: 10 })).toEqual([])
   })
 })
 
 describe('where the start is named', () => {
+  it('goes on past the end of the line it is measured from', () => {
+    expect(pastTheLine({ x: 0, y: 4 }, { x: 0, y: -4 }, [2, 5])).toEqual([
+      { x: 0, y: 6 },
+      { x: 0, y: 9 },
+    ])
+  })
+
   const ends = { left: { x: 0, y: 4 }, right: { x: 0, y: -4 } }
   const road = Array.from({ length: 41 }, (_, index) => ({ x: index * 5 - 100, y: 0 }))
   const view = { x: -100, y: -60, width: 200, height: 120 }

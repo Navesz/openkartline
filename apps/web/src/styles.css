@@ -1963,6 +1963,13 @@ footer a {
     position: static;
     height: 91mm;
   }
+  /* A lap of sixteen corners or more takes the room for its rows from the map. */
+  .workspace-grid:has(.braking-table tbody tr:nth-child(16)) .track-stage {
+    height: 98mm;
+  }
+  .workspace-grid:has(.braking-table tbody tr:nth-child(16)) .track-svg {
+    height: 79mm;
+  }
   .canvas-foot {
     left: 0;
     bottom: 0;

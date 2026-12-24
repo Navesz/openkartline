@@ -194,7 +194,7 @@ test('turning the phone on its side loses nothing, and still fits the map in the
   await page.getByRole('button', { name: /Kart and driver/ }).click()
   await page.locator('#power').fill('20')
   await expect(page.locator('.lap-figure strong')).not.toHaveText(OPENING.lap)
-  await page.locator('.corner-marker').nth(2).tap()
+  await page.locator('.corner-marker circle').nth(2).tap()
   // Past the width of the phone layout, onto the one with the forms at the side.
   await page.setViewportSize({ width: 1024, height: 700 })
   await expect(page.locator('.control-panel')).toBeVisible()
@@ -267,7 +267,12 @@ test.describe('under real fingers', () => {
     await open(page)
     const { viewBox } = await mapOf(page)
     const before = await at(page, '.brake-gate', 3)
-    const width = (await page.locator('.brake-gate').nth(3).boundingBox())!.width
+    // Whichever way the gate lies: it is as long as the road is wide.
+    const gateLength = async () => {
+      const { width, height } = (await page.locator('.brake-gate').nth(3).boundingBox())!
+      return Math.hypot(width, height)
+    }
+    const length = await gateLength()
     // Off centre and leaning, with both fingers drifting up: a pinch by a hand.
     await touch(
       page,
@@ -286,7 +291,7 @@ test.describe('under real fingers', () => {
     // The middle of the fingers went up by 30, and the place under it with it.
     expect(Math.abs(after.x - before.x)).toBeLessThan(3)
     expect(Math.abs(after.y - (before.y - 30))).toBeLessThan(3)
-    expect((await page.locator('.brake-gate').nth(3).boundingBox())!.width).toBeGreaterThan(width * 1.8)
+    expect(await gateLength()).toBeGreaterThan(length * 1.8)
     expect(await scrolled(page)).toBe(0)
     expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1)
 
@@ -341,10 +346,12 @@ test.describe('under real fingers', () => {
 
   test('two quick taps come closer, and two more show it all', async ({ page }) => {
     await open(page)
-    const { middle, viewBox } = await mapOf(page)
+    const { box, middle, viewBox } = await mapOf(page)
+    // On the grass. On the line the first tap also opens the corner, and the test
+    // waits for that before its second tap, which a finger does not.
     const twice = async () => {
-      await page.touchscreen.tap(middle.x, middle.y)
-      await page.touchscreen.tap(middle.x, middle.y)
+      await page.touchscreen.tap(box.x + box.width - 40, middle.y)
+      await page.touchscreen.tap(box.x + box.width - 40, middle.y)
     }
     await twice()
     await expect.poll(async () => widthOf((await mapOf(page)).viewBox)).toBeLessThan(widthOf(viewBox) / 2)

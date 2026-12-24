@@ -14,7 +14,7 @@ import { INPUT_LIMITS } from '../domain/validation'
 import { useElementSize } from '../hooks/useElementSize'
 import { useMapGestures } from '../hooks/useMapGestures'
 import { usePhone } from '../hooks/usePhone'
-import { placeCornerLabels, startLabelSide } from './cornerLabels'
+import { pastTheLine, placeCornerLabels, startLabelSide } from './cornerLabels'
 import { CLOSEST_M, fitPoints, shownArea, viewWith, WIDEST_M, worldAt, type ScreenPoint } from './mapView'
 
 /**
@@ -77,6 +77,9 @@ const BLEED_PX = 46
 const UNMEASURED = { width: 800, height: 500 }
 /** From the edge of the road to the middle of the word beside the start line. */
 const START_WORD_PX = 44
+const START_WORD_ROOM_PX = 26
+/** And to the arrow between the two. */
+const START_ARROW_PX = 11
 /** How far from a number, and from the line, a tap still means it. A fingertip is 40 px across. */
 const NUMBER_REACH_PX = 24
 const LINE_REACH_PX = 28
@@ -220,19 +223,31 @@ export function TrackCanvas({
   const px = (pixels: number) => pixels / scale
   const lineWidth = Math.max(LINE_WIDTH_M, px(MIN_LINE_PX))
   const labelRadius = px(LABEL_RADIUS_PX)
-  const labels = useMemo(
-    () =>
-      result && lineFits
-        ? placeCornerLabels(
-            corners,
-            result.samples,
-            track.widthM / 2,
-            labelRadius,
-            shownArea(fitted, surface),
-          )
-        : [],
-    [corners, fitted, labelRadius, lineFits, result, surface, track.widthM],
-  )
+  const labels = useMemo(() => {
+    if (!result?.samples.length || !lineFits) return []
+    const area = shownArea(fitted, surface)
+    const halfWidthM = track.widthM / 2
+    const metres = (pixels: number) => (pixels / LABEL_RADIUS_PX) * labelRadius
+    const { leftBoundary: left, rightBoundary: right } = result.samples[0]
+    const side = startLabelSide(
+      { left, right },
+      display,
+      area,
+      halfWidthM,
+      metres(START_WORD_PX),
+      metres(START_WORD_ROOM_PX),
+    )
+    const [end, other] = side === 'right' ? [right, left] : [left, right]
+    const marks = side ? [START_ARROW_PX, 30, START_WORD_PX, 58] : [START_ARROW_PX]
+    return placeCornerLabels(
+      corners,
+      result.samples,
+      halfWidthM,
+      labelRadius,
+      area,
+      pastTheLine(end, other, marks.map(metres)),
+    )
+  }, [corners, display, fitted, labelRadius, lineFits, result, surface, track.widthM])
   const activeCorner = result ? cornerAt(corners, selectedSample, result.samples.length) : null
   /** The sample somebody picked, off the replay, where the kart has it. */
   const picked =
@@ -546,7 +561,7 @@ export function TrackCanvas({
                 shown,
                 track.widthM / 2,
                 px(START_WORD_PX),
-                px(26),
+                px(START_WORD_ROOM_PX),
               )}
             />
           )}
@@ -789,17 +804,11 @@ interface StartLineProps {
 function StartLine({ left, right, px, label, side }: StartLineProps) {
   // Left to right across the road, turned a quarter to the left, is forwards.
   const heading = (Math.atan2(left.y - right.y, left.x - right.x) * 180) / Math.PI - 90
-  const across = Math.max(1e-6, distance(left, right))
+  const across = distance(left, right)
   const line = { x1: left.x, y1: left.y, x2: right.x, y2: right.y }
   // Beside the road, not on it, where the racing line would cover them.
   const [end, other] = side === 'right' ? [right, left] : [left, right]
-  const outward = { x: (end.x - other.x) / across, y: (end.y - other.y) / across }
-  const beside = (pixels: number) => ({
-    x: end.x + outward.x * px(pixels),
-    y: end.y + outward.y * px(pixels),
-  })
-  const arrow = beside(11)
-  const word = beside(START_WORD_PX)
+  const [arrow, word] = pastTheLine(end, other, [px(START_ARROW_PX), px(START_WORD_PX)])
   return (
     <g className="start-line">
       <line {...line} strokeWidth={px(7)} />

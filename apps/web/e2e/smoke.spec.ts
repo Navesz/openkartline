@@ -203,9 +203,9 @@ test('prints the map and the whole table on one A4 page', async ({ page, browser
   test.skip(browserName !== 'chromium', 'only Chromium can print to a file')
   await page.goto('./')
   await page.getByRole('combobox', { name: 'Circuit' }).selectOption('campillos')
-  await page.getByRole('combobox', { name: 'Class' }).selectOption('senior')
-  // The longest table of the shipped circuits with the two karts in the fixtures.
-  await expect.poll(() => page.locator('.braking-table tbody tr').count()).toBe(17)
+  await page.getByRole('combobox', { name: 'Class' }).selectOption('shifter')
+  // The longest table there is, over every circuit in the list and every class.
+  await expect.poll(() => page.locator('.braking-table tbody tr').count()).toBe(18)
 
   await page.emulateMedia({ media: 'print' })
   await expect(page.locator('.braking-table')).toBeVisible()
